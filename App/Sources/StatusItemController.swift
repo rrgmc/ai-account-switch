@@ -8,6 +8,7 @@ final class StatusItemController: NSObject {
     private let directory: AccountDirectory
     private let coordinator: LinkCoordinator
     private let receiver: LinkReceiver
+    private let corrector: StartCorrector
     private let settings: SettingsWindowController
     private let isDemo: Bool
     private var panel: FloatingPanel?
@@ -23,11 +24,12 @@ final class StatusItemController: NSObject {
 
     init(
         directory: AccountDirectory, coordinator: LinkCoordinator, receiver: LinkReceiver,
-        settings: SettingsWindowController, isDemo: Bool
+        corrector: StartCorrector, settings: SettingsWindowController, isDemo: Bool
     ) {
         self.directory = directory
         self.coordinator = coordinator
         self.receiver = receiver
+        self.corrector = corrector
         self.settings = settings
         self.isDemo = isDemo
         super.init()
@@ -39,7 +41,8 @@ final class StatusItemController: NSObject {
     /// Runs again after each change of the values that it reads.
     private func updateIcon() {
         withObservationTracking {
-            item.button?.image = Self.icon(needsUser: receiver.needsUser || directory.problem != nil)
+            item.button?.image = Self.icon(
+                needsUser: receiver.needsUser || directory.problem != nil || !corrector.uncorrected.isEmpty)
         } onChange: { [weak self] in
             Task { @MainActor in self?.updateIcon() }
         }
@@ -53,8 +56,8 @@ final class StatusItemController: NSObject {
         directory.refresh()
         receiver.check()
         let view = PanelView(
-            directory: directory, receiver: receiver, lastResult: coordinator.lastResult, isDemo: isDemo,
-            actions: PanelView.Actions(
+            directory: directory, receiver: receiver, uncorrected: corrector.uncorrected, lastResult: coordinator.lastResult,
+            isDemo: isDemo, actions: PanelView.Actions(
                 show: { [weak self] id in
                     self?.close()
                     self?.coordinator.show(id)

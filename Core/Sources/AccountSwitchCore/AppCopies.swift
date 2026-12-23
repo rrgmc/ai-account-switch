@@ -9,7 +9,7 @@ public final class AppCopies: CopyStore {
     public typealias IconSetter = @MainActor (_ icon: CopyIcon, _ original: String, _ copy: String) -> Bool
 
     /// Where the copies are, below the home folder.
-    public static let folderName = "Applications/AI Account Switch"
+    public nonisolated static let folderName = "Applications/AI Account Switch"
     private nonisolated static let temporaryPrefix = ".new-"
 
     public let folder: String

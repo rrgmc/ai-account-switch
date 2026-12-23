@@ -82,16 +82,17 @@ public final class AccountDraft {
     /// Folders that no account uses and that don't exist. One that exists can belong to an account of
     /// another tool that we don't know.
     private var suggestedFolders: (String, String) {
-        let app = app, catalog = directory.catalog
+        let app = app
         let base = AccountID(id) ?? AccountID(name: name, taken: [])
         var suffix = base.text
         var number = 2
         while true {
             let title = suffix.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: "-")
             let folders = (
-                "\(catalog.defaultAppFolder(of: app))-\(title)", "\(catalog.defaultCodeFolder(of: app))-\(suffix)")
-            let isFree = [folders.0, folders.1].allSatisfy {
-                !FileManager.default.fileExists(atPath: $0) && directory.problem(withFolder: $0) == nil
+                "\(app.defaultAppFolder)-\(title)", "\(app.defaultCodeFolder)-\(suffix)")
+            let isFree = [folders.0, folders.1].allSatisfy { folder in
+                directory.problem(withFolder: folder) == nil
+                    && !FileManager.default.fileExists(atPath: directory.catalog.expand(folder))
             }
             if isFree { return folders }
             suffix = "\(base.text)-\(number)"

@@ -44,7 +44,11 @@ public final class AccountOpener {
             if let wrong {
                 try await self.stop(wrong, of: account)
                 self.directory.refresh()
-                if let process = self.openProcess(of: account) { return process }
+                if let process = self.openProcess(of: account) {
+                    // The user clicked its icon, and expects to see it.
+                    self.runtime.bringForward(process)
+                    return process
+                }
             }
             return try await self.open(account)
         }

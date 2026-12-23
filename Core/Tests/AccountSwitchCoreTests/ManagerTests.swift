@@ -271,7 +271,7 @@ struct DraftTests {
         #expect(draft.codeFolder == "~/elsewhere")
         #expect(draft.account?.codeFolder == "/Users/you/elsewhere")
         draft[.codeFolder] = ""
-        #expect(draft.codeFolder == "/Users/you/.claude-studio")
+        #expect(draft.codeFolder == "~/.claude-studio")
         draft[.id] = "atelier"
         #expect(draft.appFolder.hasSuffix("/Claude-Atelier"))
     }

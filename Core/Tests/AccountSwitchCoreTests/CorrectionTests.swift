@@ -175,6 +175,16 @@ struct CorrectionTests {
         #expect(all.runtime.running.count == 1)
     }
 
+    @Test func openAccountComesForwardAfterACorrection() async {
+        all.runtime.start("work", app: work)
+        all.runtime.startWithoutFolder(work)
+        all.change()
+        await settle()
+        #expect(all.runtime.opened.isEmpty)
+        #expect(all.runtime.running.count == 1)
+        #expect(all.runtime.forward == [all.directory.openAccounts[all.id("work")]?.pid])
+    }
+
     @Test func copyIsRefreshedDuringTheCorrection() async {
         all.copies.original = 2
         all.runtime.startWithoutFolder(work)

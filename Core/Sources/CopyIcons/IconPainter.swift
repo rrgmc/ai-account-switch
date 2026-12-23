@@ -46,7 +46,10 @@ public enum IconPainter {
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = context
             context.imageInterpolation = .high
-            draw(icon, on: original, size: CGFloat(size))
+            // The colors must not depend on whether the Mac is in dark mode now.
+            NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance {
+                draw(icon, on: original, size: CGFloat(size))
+            }
             NSGraphicsContext.restoreGraphicsState()
             result.addRepresentation(bitmap)
         }

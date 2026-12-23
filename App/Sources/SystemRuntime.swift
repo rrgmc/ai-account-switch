@@ -11,8 +11,10 @@ final class SystemRuntime: AccountRuntime {
     private let readiness: any ReadinessCheck
     private let mayAskForPermission: Bool
     private var lastFront: NSRunningApplication?
-    /// Apps that we opened. `NSWorkspace` can list them a moment later.
-    private var opened: [NSRunningApplication] = []
+    /// Apps that are starting. `NSWorkspace` can list them a moment later.
+    private var starting: [NSRunningApplication] = []
+    /// How long an app may take to quit.
+    private static let quitLimit: Duration = .seconds(15)
 
     init(catalog: AppCatalog, readiness: any ReadinessCheck, mayAskForPermission: Bool) {
         self.catalog = catalog
@@ -22,8 +24,9 @@ final class SystemRuntime: AccountRuntime {
 
         let center = NSWorkspace.shared.notificationCenter
         for name in [
-            NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
-            NSWorkspace.didActivateApplicationNotification,
+            // This comes first, and a wrong start is then visible for a shorter time.
+            NSWorkspace.willLaunchApplicationNotification, NSWorkspace.didLaunchApplicationNotification,
+            NSWorkspace.didTerminateApplicationNotification, NSWorkspace.didActivateApplicationNotification,
         ] {
             center.addObserver(self, selector: #selector(appChanged), name: name, object: nil)
         }
@@ -40,6 +43,7 @@ final class SystemRuntime: AccountRuntime {
             if supportedApp(app) != nil || wasSupported { onChange?() }
             if wasSupported, let previous, isBrowser(app) { onBrowserForward?(previous.processIdentifier) }
         } else if supportedApp(app) != nil {
+            if notification.name == NSWorkspace.willLaunchApplicationNotification { starting.append(app) }
             onChange?()
         }
     }
@@ -59,9 +63,9 @@ final class SystemRuntime: AccountRuntime {
     var frontProcess: Int32? { lastFront?.processIdentifier }
 
     func processes() -> [ObservedProcess] {
-        opened.removeAll(where: \.isTerminated)
         let running = NSWorkspace.shared.runningApplications
-        return (running + opened.filter { !running.contains($0) }).compactMap { app in
+        starting.removeAll { $0.isTerminated || running.contains($0) }
+        return (running + starting).compactMap { app in
             guard !app.isTerminated, let supported = supportedApp(app), let path = app.bundleURL?.path else {
                 return nil
             }
@@ -83,7 +87,7 @@ final class SystemRuntime: AccountRuntime {
         configuration.arguments = settings.arguments
         configuration.environment = settings.environment
         do {
-            opened.append(try await NSWorkspace.shared.openApplication(at: url, configuration: configuration))
+            starting.append(try await NSWorkspace.shared.openApplication(at: url, configuration: configuration))
         } catch {
             Log.write("Opening an app failed: \((error as NSError).code)")
             throw .didNotOpen
@@ -146,8 +150,31 @@ final class SystemRuntime: AccountRuntime {
         Log.write("Bringing the account forward was \(accepted ? "accepted" : "refused")")
     }
 
-    func quit(_ process: ProcessIdentity) {
-        NSRunningApplication(processIdentifier: process.pid)?.terminate()
+    func quit(_ process: ProcessIdentity) { _ = askToQuit(process) }
+
+    func stop(_ process: ProcessIdentity) async -> Bool {
+        let start = ContinuousClock.now
+        var hasAsked = false
+        while isRunning(process) {
+            guard ContinuousClock.now < start + Self.quitLimit else { return false }
+            // An app that is only just starting can't be asked yet.
+            if !hasAsked { hasAsked = askToQuit(process) }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        Log.write("The app stopped after \(ContinuousClock.now - start)")
+        return true
+    }
+
+    private func askToQuit(_ process: ProcessIdentity) -> Bool {
+        guard isRunning(process), let app = NSRunningApplication(processIdentifier: process.pid),
+              supportedApp(app) != nil
+        else { return false }
+        return app.terminate()
+    }
+
+    /// macOS reuses process IDs.
+    private func isRunning(_ process: ProcessIdentity) -> Bool {
+        ProcessDetails.startTime(of: process.pid) == process.started
     }
 }
 

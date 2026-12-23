@@ -363,7 +363,7 @@ public final class LinkCoordinator {
 }
 
 extension DeliveryFailure {
-    func explanation(app: String) -> String {
+    public func explanation(app: String) -> String {
         switch self {
         case .appMissing: "Its copy of \(app) isn't there any more. Give the account a new one in Settings."
         case .didNotOpen: "\(app) didn't start with this account's folders."
