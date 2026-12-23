@@ -50,6 +50,8 @@ struct LinkParts {
     var authority: String?
     /// The path, without the query and the fragment.
     var path = ""
+    /// Everything between `?` and the fragment.
+    var query = ""
 
     init(_ text: String) {
         let bytes = text.utf8
@@ -69,6 +71,10 @@ struct LinkParts {
         }
         let end = rest.firstIndex { "?#".utf8.contains($0) } ?? rest.endIndex
         path = String(decoding: rest[..<end], as: UTF8.self)
+        rest = rest[end...]
+        if rest.first == UInt8(ascii: "?") {
+            query = String(decoding: rest.dropFirst().prefix { $0 != UInt8(ascii: "#") }, as: UTF8.self)
+        }
     }
 
     /// The host without a user name, a password or a port. A host with unexpected characters could

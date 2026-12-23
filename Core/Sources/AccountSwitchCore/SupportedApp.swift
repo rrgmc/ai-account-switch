@@ -27,6 +27,9 @@ public struct SupportedApp: Sendable, Hashable {
     public var variablePrefix: String
     public var linkPatterns: [LinkPattern]
     public var unknownKind: LinkKind
+    /// The links that name a session, and the folder in the code folder that lists the sessions.
+    public var sessionPatterns: [SessionPattern] = []
+    public var sessionFolder = "sessions"
 }
 
 extension SupportedApp {
@@ -43,7 +46,14 @@ extension SupportedApp {
         unsupportedVariables: ["CLAUDE_USER_DATA_DIR"],
         variablePrefix: "CLAUDE",
         linkPatterns: claudeLinks,
-        unknownKind: LinkKind(name: "unknown link", purpose: "Open a Claude link", group: .unknown)
+        unknownKind: LinkKind(name: "unknown link", purpose: "Open a Claude link", group: .unknown),
+        sessionPatterns: [
+            SessionPattern(host: "claude.ai", path: "/epitaxy", place: .path, field: "hostSessionId"),
+            SessionPattern(
+                host: "claude.ai", path: "/code", place: .path, field: "bridgeSessionId",
+                prefixes: ["session_", "cse_"]),
+            SessionPattern(host: "resume", place: .query("session"), field: "sessionId"),
+        ]
     )
 
     private static let claudeLinks: [LinkPattern] = {

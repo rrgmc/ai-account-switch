@@ -88,7 +88,8 @@ extension ProcessDetails {
         return Content(executable: executable, arguments: Array(arguments.dropFirst()), environment: environment)
     }
 
-    private static func startTime(of pid: Int32) -> Int64? {
+    /// Microseconds since 1970. Nil when no such process runs.
+    public static func startTime(of pid: Int32) -> Int64? {
         var query = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
         var info = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
