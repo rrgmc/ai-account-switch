@@ -1,0 +1,75 @@
+name: AIAccountSwitch
+options:
+  bundleIdPrefix: com.rrgmc
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+packages:
+  AccountSwitchCore:
+    path: ../Core
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    # Local builds are signed ad hoc. A release needs a Developer ID.
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_HARDENED_RUNTIME: true
+targets:
+  AIAccountSwitch:
+    type: application
+    platform: macOS
+    sources: [Sources]
+    dependencies:
+      - package: AccountSwitchCore
+    settings:
+      base:
+        PRODUCT_NAME: AI Account Switch
+        PRODUCT_MODULE_NAME: AIAccountSwitch
+        PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.ai-account-switch
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: AI Account Switch
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: Copyright © 2026 Rangel Reale
+        NSAppleEventsUsageDescription: AI Account Switch gives each link to the account that you chose.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.rrgmc.ai-account-switch.account-link
+            CFBundleTypeRole: Editor
+            CFBundleURLSchemes: [ai-account-switch]
+    entitlements:
+      path: Generated/AIAccountSwitch.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
+  # Stands in for Claude in delivery tests. It writes the links that it receives to its data folder.
+  LinkTarget:
+    type: application
+    platform: macOS
+    sources: [LinkTarget]
+    settings:
+      base:
+        PRODUCT_NAME: Link Target
+        PRODUCT_MODULE_NAME: LinkTarget
+        PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.ai-account-switch.link-target
+    info:
+      path: Generated/LinkTarget-Info.plist
+      properties:
+        CFBundleDisplayName: Link Target
+schemes:
+  AIAccountSwitch:
+    build:
+      targets:
+        AIAccountSwitch: all
+    run:
+      config: Debug
+      commandLineArguments:
+        "--demo": true
+  LinkTarget:
+    build:
+      targets:
+        LinkTarget: all

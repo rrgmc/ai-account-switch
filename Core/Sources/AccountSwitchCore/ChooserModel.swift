@@ -36,6 +36,8 @@ public final class ChooserModel {
     /// How many other links wait for an answer.
     public var waiting = 0
 
+    private let isLink: Bool
+
     @ObservationIgnored private var shownAt: ContinuousClock.Instant?
     @ObservationIgnored private var onAnswer: ((Answer) -> Void)?
 
@@ -43,6 +45,7 @@ public final class ChooserModel {
         question: Question, accounts: [Account], open: Set<AccountID>, onAnswer: @escaping (Answer) -> Void
     ) {
         title = question.kind?.purpose ?? "Open an account"
+        isLink = question.kind != nil
         notice = question.notice.map { notice in
             switch notice {
             case .unknownAccount:
@@ -63,6 +66,23 @@ public final class ChooserModel {
     /// The window calls this when it appears.
     public func shown(at time: ContinuousClock.Instant = .now) { shownAt = time }
 
+    public func state(of row: Row) -> String {
+        if row.isOpen { return "Open" }
+        return isLink ? "Closed, opens first" : "Closed"
+    }
+
+    /// Why this account is preselected, or nil for the other accounts.
+    public func reason(for row: Row) -> String? {
+        guard let preselection, preselection.account == row.id else { return nil }
+        switch preselection.reason {
+        case .namedByLink: return "Named by the link"
+        }
+    }
+
+    public func acceptsKeys(at time: ContinuousClock.Instant = .now) -> Bool {
+        shownAt.map { time >= $0 + Self.quietTime } ?? false
+    }
+
     /// The first answer counts. A second click can't send the link again.
     public func answer(_ answer: Answer) {
         let handler = onAnswer
@@ -71,7 +91,7 @@ public final class ChooserModel {
     }
 
     public func press(_ key: Key, at time: ContinuousClock.Instant = .now) {
-        guard let shownAt, time >= shownAt + Self.quietTime else { return }
+        guard acceptsKeys(at: time) else { return }
         switch key {
         case .up: move(by: -1)
         case .down: move(by: 1)
