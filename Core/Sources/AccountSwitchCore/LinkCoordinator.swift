@@ -42,24 +42,44 @@ public final class LinkCoordinator {
 
     @ObservationIgnored private let directory: AccountDirectory
     @ObservationIgnored private let runtime: any AccountRuntime
+    @ObservationIgnored private let sessions: any SessionFinding
     @ObservationIgnored private let log: (String) -> Void
     @ObservationIgnored public weak var presenter: (any LinkPresenter)?
 
     @ObservationIgnored private var waiting = WaitingList()
-    @ObservationIgnored private var questions: [(job: Job, question: Question)] = []
+    /// The links that ask, oldest first. The chooser is about the first one.
+    @ObservationIgnored private var questions: [Job] = []
     @ObservationIgnored private var chooser: ChooserModel?
     @ObservationIgnored private var starts: [AccountID: Start] = [:]
     @ObservationIgnored private var deliveries: [AccountID: Task<Void, Never>] = [:]
     @ObservationIgnored private var nextMessageID = -1
+    @ObservationIgnored private var isStopped = false
 
     /// One link, or a click on an account.
     private struct Job {
+        enum Source {
+            case accountLink(AccountLink)
+            case plainLink(RawLink)
+            /// A click in the panel, which isn't a link.
+            case click
+            case unreadable
+        }
+
         let id: Int
-        let realLink: RawLink?
+        let source: Source
         /// Names the link in the log and in the last result.
         let label: String
-        /// False for a click in the panel, which isn't a link.
-        var isLink = true
+        var clues = LinkClues()
+        /// The rule that the user saved with this link.
+        var savedRule: LinkGroup?
+
+        var realLink: RawLink? {
+            switch source {
+            case .accountLink(let link): link.realLink
+            case .plainLink(let link): link
+            case .click, .unreadable: nil
+            }
+        }
     }
 
     /// An account that we are opening. A link and a click can wait for the same start.
@@ -68,9 +88,13 @@ public final class LinkCoordinator {
         let ready: Task<ProcessIdentity, any Error>
     }
 
-    public init(directory: AccountDirectory, runtime: any AccountRuntime, log: @escaping (String) -> Void) {
+    public init(
+        directory: AccountDirectory, runtime: any AccountRuntime, sessions: any SessionFinding = SessionFolders(),
+        log: @escaping (String) -> Void
+    ) {
         self.directory = directory
         self.runtime = runtime
+        self.sessions = sessions
         self.log = log
     }
 
@@ -81,25 +105,46 @@ public final class LinkCoordinator {
 
     /// Handles a link that macOS sent us.
     public func receive(_ link: RawLink) {
+        guard !isStopped else { return }
         guard let entry = waiting.add(link) else {
             log("Ignored a copy of a waiting link")
             return
         }
-        guard let accountLink = AccountLink(link) else {
-            let job = Job(id: entry.id, realLink: nil, label: "link")
-            finishRefused(job, .notAnAccountLink)
-            return
-        }
         directory.refresh()
-        let label = accountLink.realLink.map(label) ?? "account link"
-        let job = Job(id: entry.id, realLink: accountLink.realLink, label: label)
-        log("Received an account link: \(label)")
-        carryOut(.decide(accountLink, in: context), for: job)
+        let clues = LinkClues(beforeBrowser: directory.accountBeforeBrowser, usedLast: directory.lastUsed)
+        if let accountLink = AccountLink(link) {
+            let label = accountLink.realLink.map(label) ?? "account link"
+            log("Received an account link: \(label)")
+            handle(Job(id: entry.id, source: .accountLink(accountLink), label: label, clues: clues))
+        } else if directory.catalog.app(for: link) != nil {
+            let job = Job(id: entry.id, source: .plainLink(link), label: label(link), clues: clues)
+            log("Received a link: \(job.label)")
+            guard let session = Decision.sessionToFind(for: link, in: context(job)) else { return handle(job) }
+            Task { await handle(job, withAccountsOf: session) }
+        } else {
+            finishRefused(Job(id: entry.id, source: .unreadable, label: "link"), .notAnAccountLink)
+        }
+    }
+
+    /// Call this when an account opened, closed or changed.
+    public func accountsChanged() {
+        chooser?.update(accounts: directory.accounts, open: Set(directory.openAccounts.keys))
+    }
+
+    /// Drops everything that waits, because our app quits.
+    public func stop() {
+        guard !isStopped else { return }
+        isStopped = true
+        if unfinished > 0 { log("Dropped \(unfinished) waiting links") }
+        waiting = WaitingList()
+        questions = []
+        chooser = nil
+        presenter?.show(chooser: nil)
     }
 
     /// Opens an account or brings it forward, for a click in the panel.
     public func show(_ account: AccountID) {
-        let job = Job(id: nextMessageID, realLink: nil, label: "account", isLink: false)
+        let job = Job(id: nextMessageID, source: .click, label: "account")
         nextMessageID -= 1
         directory.refresh()
         deliver(job, to: account)
@@ -112,54 +157,94 @@ public final class LinkCoordinator {
 
     // MARK: Steps
 
-    private var context: DecisionContext {
+    private func context(_ job: Job) -> DecisionContext {
         DecisionContext(
-            catalog: directory.catalog, accounts: directory.accounts, open: Set(directory.openAccounts.keys))
+            catalog: directory.catalog, accounts: directory.accounts, open: Set(directory.openAccounts.keys),
+            rules: directory.settings.value.rules, clues: job.clues, hasUnknownAccount: directory.hasUnknownAccount)
+    }
+
+    private func decide(_ job: Job) -> Decision {
+        switch job.source {
+        case .accountLink(let link): .decide(link, in: context(job))
+        case .plainLink(let link): .decide(link, in: context(job))
+        case .click, .unreadable: .refuse(.notAnAccountLink)
+        }
     }
 
     private func label(_ link: RawLink) -> String {
         directory.catalog.app(for: link)?.redacted(link) ?? link.redacted
     }
 
+    /// Looks for the session's account first. This reads files, so it happens off the main thread.
+    private func handle(_ job: Job, withAccountsOf session: SessionReference) async {
+        let app = job.realLink.flatMap(directory.catalog.app(for:))
+        let accounts = directory.accounts.filter { $0.app == app?.id }
+        let found = await sessions.accounts(with: session, among: accounts)
+        guard !isStopped else { return }
+        log("\(found.count) accounts have the session")
+        directory.refresh()
+        var job = job
+        // An ID can have changed during the search.
+        job.clues.withSession = Set(accounts.filter { found.contains($0.id) }.compactMap { directory.current($0)?.id })
+        handle(job)
+    }
+
+    private func handle(_ job: Job) {
+        let decision = decide(job)
+        if case .ask = decision {
+            questions.append(job)
+            askNext()
+        } else {
+            carryOut(decision, for: job)
+        }
+    }
+
     private func carryOut(_ decision: Decision, for job: Job) {
         switch decision {
-        case .show(let account), .send(let account), .openThenSend(let account):
-            deliver(job, to: account)
-        case .ask(let question):
-            questions.append((job, question))
-            askNext()
-        case .refuse(let refusal):
-            finishRefused(job, refusal)
+        case .show(let account), .send(let account), .openThenSend(let account): deliver(job, to: account)
+        case .refuse(let refusal): finishRefused(job, refusal)
+        case .ask: break
         }
     }
 
     private func askNext() {
-        if let chooser {
-            chooser.waiting = questions.count - 1
-            return
+        while chooser == nil, let job = questions.first {
+            // Decide again, because the answer to the last question can have saved a rule.
+            let decision = decide(job)
+            guard case .ask(let question) = decision else {
+                questions.removeFirst()
+                carryOut(decision, for: job)
+                continue
+            }
+            let model = ChooserModel(
+                question: question, accounts: directory.accounts, open: Set(directory.openAccounts.keys)
+            ) { [weak self] answer in
+                self?.answered(answer, for: job, question)
+            }
+            chooser = model
+            model.waiting = questions.count - 1
+            presenter?.show(chooser: model)
         }
-        guard let (job, question) = questions.first else {
-            presenter?.show(chooser: nil)
-            return
-        }
-        let model = ChooserModel(
-            question: question, accounts: directory.accounts, open: Set(directory.openAccounts.keys)
-        ) { [weak self] answer in
-            self?.answered(answer, for: job)
-        }
-        model.waiting = questions.count - 1
-        chooser = model
-        presenter?.show(chooser: model)
+        chooser?.waiting = questions.count - 1
     }
 
-    private func answered(_ answer: ChooserModel.Answer, for job: Job) {
-        questions.removeAll { $0.job.id == job.id }
+    private func answered(_ answer: ChooserModel.Answer, for job: Job, _ question: Question) {
+        let remembers = chooser?.remembers == true
+        questions.removeAll { $0.id == job.id }
         chooser = nil
         // Close this chooser before the account comes forward.
         presenter?.show(chooser: nil)
         switch answer {
-        case .account(let account): deliver(job, to: account)
-        case .cancel: finish(job, "cancelled")
+        case .account(let account):
+            var job = job
+            if remembers, question.canRemember, let group = question.kind?.group,
+               let app = directory.account(account)?.app {
+                directory.setRule(.account(account), for: group, app: app)
+                if directory.settings.value.rules[app, group] == .account(account) { job.savedRule = group }
+            }
+            deliver(job, to: account)
+        case .cancel:
+            finish(job, "cancelled")
         }
         askNext()
     }
@@ -182,21 +267,32 @@ public final class LinkCoordinator {
         do {
             let process = try await readyProcess(of: account, for: job)
             try await allowControl(of: process, account: account, for: job)
+            guard !isStopped else { return }
             // Opening and asking take time. Check that this is still the account's process.
             directory.refresh()
-            guard directory.openAccounts[account.id] == process else { throw DeliveryFailure.notRunning }
+            guard openProcess(of: account) == process else { throw DeliveryFailure.notRunning }
             try runtime.send(link, to: process)
             runtime.bringForward(process)
-            presenter?.show(message: LinkMessage(id: job.id, title: "Sent to \(account.name)", lifetime: .brief))
+            if let current = directory.current(account) { directory.gotLink(current.id) }
+            presenter?.show(message: LinkMessage(
+                id: job.id, title: "Sent to \(account.name)",
+                detail: job.savedRule.map { "Saved for \($0.nameInSentence). You can change this in Settings." },
+                lifetime: .brief))
             finish(job, "sent to", account)
         } catch {
+            guard !isStopped else { return }
             report(error, title: "\(account.name) didn't get the link", account: account, for: job)
             finish(job, "not delivered to", account)
         }
     }
 
+    /// Finds the account by its folder, because its ID can change while a link waits.
+    private func openProcess(of account: Account) -> ProcessIdentity? {
+        directory.current(account).flatMap { directory.openAccounts[$0.id] }
+    }
+
     private func show(_ account: Account, for job: Job) async {
-        if let process = directory.openAccounts[account.id] {
+        if let process = openProcess(of: account) {
             runtime.bringForward(process)
             return finish(job, "opened", account)
         }
@@ -213,7 +309,7 @@ public final class LinkCoordinator {
 
     private func readyProcess(of account: Account, for job: Job) async throws -> ProcessIdentity {
         // A process that we are still opening is already visible, but it isn't ready.
-        if starts[account.id] == nil, let process = directory.openAccounts[account.id] { return process }
+        if starts[account.id] == nil, let process = openProcess(of: account) { return process }
         showOpening(account, for: job)
         return try await start(account).ready.value
     }
@@ -238,12 +334,13 @@ public final class LinkCoordinator {
     }
 
     private func open(_ account: Account) async throws(DeliveryFailure) -> ProcessIdentity {
-        guard let app = directory.catalog.app(id: account.app), let path = directory.appPath(of: account.id)
+        guard let app = directory.catalog.app(id: account.app), let current = directory.current(account),
+              let path = directory.appPath(of: current.id)
         else { throw .appMissing }
         let settings = LaunchSettings(account: account, app: app, catalog: directory.catalog)
         try await runtime.open(path, app: app, settings: settings)
         directory.refresh()
-        guard let process = directory.openAccounts[account.id] else { throw .didNotOpen }
+        guard let process = openProcess(of: account) else { throw .didNotOpen }
         return process
     }
 
@@ -280,7 +377,8 @@ public final class LinkCoordinator {
     }
 
     private func finish(_ job: Job, _ result: String, _ account: Account? = nil) {
-        guard job.isLink else { return }
+        guard !isStopped else { return }
+        if case .click = job.source { return }
         waiting.remove(job.id)
         lastResult = "\(job.label), \(result)" + (account.map { " \($0.name)" } ?? "")
         log("\(job.label), \(result)" + (account.map { " \($0.id)" } ?? ""))

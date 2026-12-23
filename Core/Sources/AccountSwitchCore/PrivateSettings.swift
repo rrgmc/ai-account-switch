@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// What our app remembers for itself, in `settings.json`. Other programs must not read this file.
 ///
@@ -6,16 +7,51 @@ import Foundation
 public struct PrivateSettings: Codable, Equatable, Sendable {
     /// The app that each account was last opened from, by account ID.
     public var appPaths: [String: String] = [:]
+    /// The colors that the user picked, by account ID.
+    public var colors: [String: AccountColor] = [:]
+    public var rules = LinkRules()
+    public var links = LinkReceiving()
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
         case appPaths = "app_paths"
+        case colors, rules, links
     }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         appPaths = try values.decodeIfPresent([String: String].self, forKey: .appPaths) ?? [:]
+        // One wrong value in a file that was edited by hand must not make the accounts unusable.
+        let colorNames = try? values.decodeIfPresent([String: String].self, forKey: .colors)
+        colors = (colorNames ?? [:]).compactMapValues(AccountColor.init)
+        rules = (try? values.decodeIfPresent(LinkRules.self, forKey: .rules)) ?? LinkRules()
+        links = (try? values.decodeIfPresent(LinkReceiving.self, forKey: .links)) ?? LinkReceiving()
+    }
+}
+
+/// What we remember about receiving the links of Claude.
+public struct LinkReceiving: Codable, Equatable, Sendable {
+    /// The user turned it on.
+    public var isOn = false
+    /// We took the links and haven't returned them yet. Still true after a crash.
+    public var isHolding = false
+    /// The app that had the links before us.
+    public var previousApp: LinkApp?
+
+    public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case isOn = "receive"
+        case isHolding = "holding"
+        case previousApp = "previous_app"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        isOn = try values.decodeIfPresent(Bool.self, forKey: .isOn) ?? false
+        isHolding = try values.decodeIfPresent(Bool.self, forKey: .isHolding) ?? false
+        previousApp = try? values.decodeIfPresent(LinkApp.self, forKey: .previousApp)
     }
 }
 
@@ -37,5 +73,46 @@ public struct SettingsFile: Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try PrivateFile(url: url).replace(with: encoder.encode(settings))
+    }
+}
+
+/// The private settings in memory and on disk. Everything that changes them goes through here.
+@MainActor @Observable
+public final class SettingsStore {
+    public enum Problem: Error {
+        case locked
+    }
+
+    public private(set) var value = PrivateSettings()
+
+    @ObservationIgnored private let file: SettingsFile
+    @ObservationIgnored private var written = PrivateSettings()
+    /// The saved files can't be read. We then never write, so that nothing is lost.
+    @ObservationIgnored private var isLocked = false
+
+    init(file: SettingsFile) { self.file = file }
+
+    func load() throws {
+        value = try file.read()
+        written = value
+    }
+
+    func lock() { isLocked = true }
+
+    /// Changes the settings and saves them. When saving fails, the settings stay as they were.
+    ///
+    /// With `keepsUnsaved`, the change then stays in memory, and the next change saves it too.
+    public func update(keepsUnsaved: Bool = false, _ change: (inout PrivateSettings) -> Void) throws {
+        let old = value
+        change(&value)
+        guard value != written else { return }
+        do {
+            guard !isLocked else { throw Problem.locked }
+            try file.write(value)
+            written = value
+        } catch {
+            if !keepsUnsaved { value = old }
+            throw error
+        }
     }
 }
