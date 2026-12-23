@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var directory: AccountDirectory?
     private var presenter: WindowPresenter?
     private var statusItem: StatusItemController?
+    private var receiver: LinkReceiver?
+    private var settings: SettingsWindowController?
 
     // A link that starts the app arrives before `applicationDidFinishLaunching`.
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -42,11 +44,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let presenter = WindowPresenter(
             directory: directory, isDemo: environment.isDemo, automaticChoice: options.demo?.choice)
         coordinator.presenter = presenter
-        environment.runtime.onChange = { [weak directory] in directory?.refresh() }
+        environment.runtime.onChange = { [weak directory, weak coordinator] in
+            directory?.refresh()
+            coordinator?.accountsChanged()
+        }
+        environment.runtime.onBrowserForward = { [weak directory] in directory?.browserCameForward(after: $0) }
+        let receiver = LinkReceiver(
+            app: environment.catalog.apps[0], catalog: environment.catalog, system: environment.defaultApps,
+            settings: directory.settings, log: Log.write)
         directory.refresh()
         self.directory = directory
         self.coordinator = coordinator
         self.presenter = presenter
+        self.receiver = receiver
 
         NSAppleEventManager.shared().setEventHandler(
             self, andSelector: #selector(receive(_:reply:)),
@@ -55,18 +65,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard let directory, let coordinator else { return }
+        guard let directory, let coordinator, let receiver else { return }
         if let folder = options?.demo?.renderFolder {
-            do {
-                try WindowRenderer(folder: folder).renderAll()
-                exit(0)
-            } catch {
-                FileHandle.standardError.write(Data("Rendering failed: \(error)\n".utf8))
-                exit(1)
+            Task {
+                do {
+                    try await WindowRenderer(folder: folder).renderAll()
+                    exit(0)
+                } catch {
+                    FileHandle.standardError.write(Data("Rendering failed: \(error)\n".utf8))
+                    exit(1)
+                }
             }
+            return
         }
+        let isDemo = options?.demo != nil
+        let settings = SettingsWindowController(
+            directory: directory, receiver: receiver, isDemo: isDemo, accountsChanged: coordinator.accountsChanged)
+        self.settings = settings
         statusItem = StatusItemController(
-            directory: directory, coordinator: coordinator, isDemo: options?.demo != nil)
+            directory: directory, coordinator: coordinator, receiver: receiver, settings: settings, isDemo: isDemo)
+        NSApp.mainMenu = .forWindows
+        Task { await receiver.start() }
+        if let page = options?.demo?.settingsPage { settings.show(page: page == .links ? .links : .accounts) }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        coordinator?.stop()
+        guard let receiver, receiver.isHolding else { return .terminateNow }
+        // macOS can take a while to change the default app, and must not keep us from quitting.
+        var hasReplied = false
+        func reply() {
+            guard !hasReplied else { return }
+            hasReplied = true
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        Task {
+            await receiver.stop()
+            reply()
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            reply()
+        }
+        return .terminateLater
     }
 
     /// `application(_:open:)` gives parsed URLs. This gives the text of the link.

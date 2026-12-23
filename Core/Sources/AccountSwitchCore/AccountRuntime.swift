@@ -41,6 +41,9 @@ public protocol AccountRuntime: AnyObject {
     /// Called when an app starts, stops or comes forward.
     var onChange: (() -> Void)? { get set }
 
+    /// Called when a browser comes forward, with the process that was in front before it.
+    var onBrowserForward: ((Int32) -> Void)? { get set }
+
     /// Every process of the supported apps, read again on each call.
     func processes() -> [ObservedProcess]
 

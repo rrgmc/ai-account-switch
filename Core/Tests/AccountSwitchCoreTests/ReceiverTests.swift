@@ -324,6 +324,13 @@ struct ReceiverTests {
         await receiver.start()
         await receiver.turnOn()
         #expect(receiver.status == .unavailable && system.changes.isEmpty)
+        // Another build of our app has the links, and it returns them itself.
+        try save(on: true, holding: true, previous: tool)
+        system.current = system.ownApp
+        let second = try self.receiver()
+        await second.stop()
+        #expect(system.changes.isEmpty)
+        #expect(try saved().isHolding)
     }
 
     @Test func quickClicksOnTheSwitchEndInTheLastState() async throws {

@@ -27,7 +27,7 @@ final class WindowPresenter: LinkPresenter {
         guard let chooser else { return }
 
         let panel = FloatingPanel(
-            content: ChooserView(model: chooser, isDemo: isDemo, appPath: directory.appPath), takesKeyboard: true)
+            content: ChooserView(model: chooser, directory: directory, isDemo: isDemo), takesKeyboard: true)
         panel.isMovableByWindowBackground = true
         panel.onKey = { event in Self.handle(event, chooser) }
         let screen = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? .zero

@@ -28,6 +28,11 @@ targets:
         PRODUCT_NAME: AI Account Switch
         PRODUCT_MODULE_NAME: AIAccountSwitch
         PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.ai-account-switch
+      # macOS registers every build, so a Debug build must not declare the real scheme. To build
+      # Release without becoming a candidate for the real links, pass the test scheme to xcodebuild.
+      configs:
+        Debug: { CLAUDE_LINK_SCHEME: ai-account-switch-test }
+        Release: { CLAUDE_LINK_SCHEME: claude }
     info:
       path: Generated/Info.plist
       properties:
@@ -42,6 +47,9 @@ targets:
           - CFBundleURLName: com.rrgmc.ai-account-switch.account-link
             CFBundleTypeRole: Editor
             CFBundleURLSchemes: [ai-account-switch]
+          - CFBundleURLName: com.rrgmc.ai-account-switch.claude-link
+            CFBundleTypeRole: Viewer
+            CFBundleURLSchemes: [$(CLAUDE_LINK_SCHEME)]
     entitlements:
       path: Generated/AIAccountSwitch.entitlements
       properties:
@@ -60,7 +68,8 @@ targets:
       path: Generated/LinkTarget-Info.plist
       properties:
         CFBundleDisplayName: Link Target
-        # Shows how macOS passes on a link, without a permission to control another app.
+        # The test scheme of the main app. Link Target stands in for Claude, which declares its own
+        # scheme too. This must never be the real scheme.
         CFBundleURLTypes:
           - CFBundleURLName: com.rrgmc.ai-account-switch.test-link
             CFBundleTypeRole: Editor

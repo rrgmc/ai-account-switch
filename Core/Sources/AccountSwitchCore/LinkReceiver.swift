@@ -109,6 +109,8 @@ public final class LinkReceiver {
     }
 
     public var isOn: Bool { settings.value.links.isOn }
+    /// We have to return the links before our app quits.
+    public var isHolding: Bool { settings.value.links.isHolding }
 
     /// The app that gets the links when the user turns this off, or quits.
     public var nextApp: LinkApp? {
@@ -226,6 +228,8 @@ public final class LinkReceiver {
     }
 
     private func giveBack() async {
+        // The links can belong to another build of our app, which declares the scheme.
+        guard system.canReceive(app.scheme) else { return }
         if receivesNow {
             guard let next = appToReturnTo else {
                 log("No app is left that could receive the links")
