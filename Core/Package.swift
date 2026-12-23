@@ -6,9 +6,12 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "AccountSwitchCore", targets: ["AccountSwitchCore"]),
+        .library(name: "CopyIcons", targets: ["CopyIcons"]),
     ],
     targets: [
         .target(name: "AccountSwitchCore"),
-        .testTarget(name: "AccountSwitchCoreTests", dependencies: ["AccountSwitchCore"]),
+        // Needs AppKit. It is here and not in the app, so that `swift test` covers it.
+        .target(name: "CopyIcons", dependencies: ["AccountSwitchCore"]),
+        .testTarget(name: "AccountSwitchCoreTests", dependencies: ["AccountSwitchCore", "CopyIcons"]),
     ]
 )
