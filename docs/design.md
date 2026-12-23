@@ -1,0 +1,330 @@
+# Design
+
+AI Account Switch is a macOS menu bar app for people who use several Claude desktop accounts on one Mac. It gives each account its own Claude app, and it sends each link to the right account.
+
+This document says what we will build. [Lessons learned](lessons-learned.md) says how Claude, Juggler and MultiClaude behave, and how sure we are of each fact. Nothing here is built yet.
+
+## Decisions
+
+Agreed on 23 December 2026:
+
+| Topic | Decision |
+| --- | --- |
+| Name and licence | AI Account Switch, MIT |
+| Source code | Written from scratch. MultiClaude and Juggler give ideas, not code |
+| Our app | A single narrow menu bar icon, with no Dock icon |
+| Claude accounts | Each has its own copy of Claude, with its own icon and one Dock icon |
+| Links with an account | Our own link type carries an account ID before the real link |
+| Account IDs | Readable, such as `work` |
+| Link chooser | A window of its own, which closes as soon as an account is picked |
+| ChatGPT | Right after the first public release |
+| Antigravity | [Left out](#other-apps) |
+
+The rest of this document is the proposal that follows from these decisions. [Open points](#open-points) lists what still needs a test or an answer.
+
+## Terms
+
+- **Account:** one sign-in to one app, with its own folders.
+- **App folder:** where the desktop app keeps its sign-in, connectors and browser sessions.
+- **Code folder:** where Claude Code keeps its sessions, memory and settings.
+- **Copy:** an account's own copy of `Claude.app`.
+- **Claude link:** a link that starts with `claude://`.
+- **Account link:** a link of our own, which names an account.
+
+## Accounts
+
+Each account has:
+
+| Field | Example | Notes |
+| --- | --- | --- |
+| ID | `work` | Used in account links |
+| Name | Work | Shown everywhere |
+| App | `claude` | An entry in the [table of supported apps](#supported-apps) |
+| Color and icon | Green, "W" | |
+| App folder | `~/Library/Application Support/Claude-Work` | |
+| Code folder | `~/.claude-work` | Always set, and always shown |
+
+The default account uses the original `Claude.app`, `~/Library/Application Support/Claude` and `~/.claude`.
+
+### Account IDs
+
+- An ID has 1 to 32 lowercase letters, digits and hyphens. It starts with a letter or a digit.
+- The app makes the ID from the account's name. When the ID is taken, it adds a number.
+- IDs are unique across all apps, so a ChatGPT account could be `work-chatgpt`.
+- Renaming an account doesn't change its ID. The user can edit the ID, and the app warns that links with the old one will stop working.
+- The same ID can be used on several Macs, so that one link works on all of them.
+
+### The accounts file
+
+Other programs can find the accounts in `~/Library/Application Support/AI Account Switch/accounts.json`:
+
+```json
+{
+  "version": 1,
+  "accounts": [
+    {
+      "id": "work",
+      "name": "Work",
+      "app": "claude",
+      "app_folder": "/Users/you/Library/Application Support/Claude-Work",
+      "code_folder": "/Users/you/.claude-work"
+    }
+  ]
+}
+```
+
+- Only our app writes the file. It replaces the whole file at once, so a reader never sees half of it.
+- Paths are absolute. The file contains no secrets, and only the user can read it.
+- Readers must ignore fields that they don't know. `version` changes only when an existing field changes its meaning.
+- Private settings, such as rules and colors, are kept elsewhere.
+
+## Account links
+
+```text
+ai-account-switch://open/<account ID>
+ai-account-switch://open/<account ID>/<real link>
+```
+
+For example:
+
+```text
+ai-account-switch://open/work/claude://claude.ai/epitaxy/local_1a-2b
+```
+
+Everything after the slash that follows the ID is the real link. It is passed on exactly as it came, so a program only adds a prefix and encodes nothing. Our app must therefore read the link as text, and not rebuild it from parsed parts. macOS keeps such a link unchanged when it parses it. (Tested with Foundation's `URL`; Qt isn't tested)
+
+macOS always sends these links to our app, so they work even when another tool receives the Claude links.
+
+| Case | Result |
+| --- | --- |
+| The account is open | Deliver without asking |
+| The account is closed | Open it, then deliver |
+| There is no real link | Open the account, or bring it forward |
+| No account has this ID | Say so, and show the chooser |
+| The real link belongs to another app than the account | Say so, and show the chooser for that app |
+| The real link is for signing in, or its kind is unknown | Show the chooser, with the named account preselected |
+| The real link isn't of a supported app | Refuse it |
+
+**Why sign-in links ask:** any web page can open our links. Without the question, a page could try to sign one of the user's accounts in to someone else's. Links of an unknown kind ask too, because they could be a new form of sign-in link.
+
+### High Raven
+
+[High Raven](https://github.com/rrgmc/highraven) already builds two kinds of Claude link, and it knows the code folder of each session on the computer where the session runs. To open a session in the right account, it can:
+
+1. Find the session's code folder in `accounts.json`.
+2. Put `ai-account-switch://open/<account ID>/` before its Claude link.
+3. Use the plain Claude link when it finds no account, or more than one.
+
+High Raven accepts only the plain link forms today, so it needs a change of its own.
+
+## Claude links
+
+macOS sends every Claude link to one app. Receiving them is optional, and the user turns it on. Our app then:
+
+- becomes the default app for `claude://`, and does so again a few seconds after each start of Claude, because Claude takes the links back
+- remembers which app had the links before, and returns them when the user turns this off or quits
+- shows a warning when another app has the links
+
+### Kinds of link
+
+The [table of link kinds](lessons-learned.md#kinds-of-link) says what each link is for. The rules use these groups:
+
+| Group | Default rule | Can be changed |
+| --- | --- | --- |
+| Sign-in and connectors | Ask | No |
+| Unknown | Ask | No |
+| Chats and projects | Ask | Yes, to one account |
+| Claude Code sessions | The account that has the session | Yes, to ask or to one account |
+| Cowork | Ask | Yes, to one account |
+
+### Choosing the account
+
+The first rule that applies decides:
+
+1. Only one account of that app exists: use it.
+2. The link is for signing in, or its kind is unknown: ask.
+3. The user saved an account for this group: use it.
+4. The link is for a Claude Code session, and exactly one account has that session: use it.
+5. Otherwise: ask.
+
+When we ask, one account is preselected, with its reason:
+
+- **Sign-in and connector links:** the account that was in front when a browser last came forward. We forget this after 15 minutes. It is a guess, so we always ask.
+- **Other links:** the account used last.
+
+This decision is a function without side effects. Its input is the link's group, the accounts, which are open, the saved rules and the account to preselect. Its output is send, open then send, ask, or refuse.
+
+### Delivering
+
+- Send the link to the chosen process only, as an "open URL" Apple Event. Then bring that account forward.
+- Just before sending, check that the process is still running and is still that account.
+- For a closed account, open it, wait until it is ready, and then send.
+- When delivery fails, say so and name the account. Never try another account.
+- Keep waiting links in memory only. Ignore an exact copy of a waiting link.
+
+### Privacy
+
+- Never log or show a full link. For a recognized link, log its kind, such as "chat". For any other link, log only the scheme and the host. The path can contain an ID.
+- Keep links out of notifications, crash reports and the clipboard. The exception is "Copy account link", which copies a link without a real link inside it.
+
+## Claude apps and the Dock
+
+Each account except the default one has a copy of `Claude.app`, made with `clonefile`. Its icon is a Finder custom icon. Nothing inside the copy changes, so Anthropic's signature stays valid.
+
+### Correcting a start from the Dock
+
+The Dock can't tell a copy which folders to use, so the copy opens the default account's data. The same happens when Claude restarts itself after an update. Our app corrects this:
+
+1. A Claude starts from one of our copies, without that account's app folder in its arguments.
+2. Our app quits it, and waits until it has stopped.
+3. Our app opens it again with both folders.
+
+Rules:
+
+- If the arguments can't be read, do nothing. That isn't proof of a wrong start.
+- After two corrections of one account within a minute, stop and tell the user.
+- Never correct a copy that another tool made. Juggler corrects its own.
+
+This works only while our app is running, so the app offers to start at login. We chose this over a separate launcher app, which would show a second Dock icon while the account is open.
+
+### Updates of Claude
+
+When the original `Claude.app` is newer than a closed copy, make the copy again and set its icon. Never replace a copy that is running.
+
+## Screens
+
+### Menu bar panel
+
+- The icon is one small single-color symbol, with no text. It changes only when something needs the user, such as another app taking the Claude links.
+- The panel lists the accounts, each with its icon, name and state: in front, open or closed.
+- A click on an account opens it or brings it forward, and always closes the panel.
+- A "…" menu on each account has "Copy account link", "Settings" and "Quit".
+- Below the accounts, the panel says whether we receive Claude links, and what happened to the last link, such as "chat, sent to Work".
+
+### Link chooser
+
+- It is a floating window of its own. It never opens the settings window or brings it forward. If a link starts our app, only the chooser appears.
+- The title says what the link is for, such as "Finish connecting a connector".
+- It lists the accounts of the link's app, open ones first. Closed ones say "Closed, opens first".
+- The preselected account is highlighted, with its reason.
+- One click on an account sends the link and closes the window. So does the account's number key.
+- The arrow keys move the highlight, and Return sends to the highlighted account. Escape and "Cancel" drop the link.
+- The keyboard is ignored for a moment after the window appears, so that a Return typed in another app doesn't send the link.
+- For links whose rule can be changed, a "Remember for chats" checkbox saves the choice.
+- Only one chooser is open at a time. It says how many links are waiting, and the next link gets a new chooser.
+
+### Messages
+
+After a choice, a small message says what happened:
+
+| Message | Stays until |
+| --- | --- |
+| Sent to Work | A few seconds pass |
+| Opening Client… | The link is sent, or fails |
+| Client didn't get the link | The user closes it |
+
+### Settings window
+
+- **Accounts:** name, ID, color, Dock icon and both folders of each account, with buttons to copy its account link and show its folders. Creating accounts and changing icons come in stage 3.
+- **Links:** which app receives the Claude links, and the rule of each group.
+- **General:** start at login, and check for updates. Turning off start at login warns that Dock icons may then open the wrong account.
+
+### First-run setup
+
+Every step can be skipped and done later in Settings:
+
+1. Review the accounts that were found.
+2. Start at login.
+3. Allow our app to control Claude. The text explains why before macOS asks.
+4. Receive Claude links. The text says that this is optional, and names the app that has them now.
+
+## Supported apps
+
+Everything specific to one app is in one table, so that another app can be added later:
+
+| | Claude | ChatGPT (stage 4) |
+| --- | --- | --- |
+| Bundle ID | `com.anthropic.claudefordesktop` | `com.openai.codex` |
+| App folder | `--user-data-dir` argument | `CODEX_ELECTRON_USER_DATA_PATH` variable |
+| Code folder | `CLAUDE_CONFIG_DIR` variable | `CODEX_HOME` variable |
+| Links | `claude://` | `codex://` |
+| Kinds of link | [Listed](lessons-learned.md#kinds-of-link) | To be listed in stage 4 |
+
+With more than one app, the panel groups the accounts by app.
+
+### Other apps
+
+Antigravity is left out. Its sign-in may be shared by all copies of the app, and running several accounts at once may not be welcome to Google. [Lessons learned](lessons-learned.md#antigravity) has the details.
+
+## Building it
+
+- **Language:** Swift, with AppKit for system features and SwiftUI for the windows.
+- **System:** macOS 14 or later, because of the call that brings another app forward.
+- **Structure:** a library holds the link parser, the kinds of link, the decision and the waiting list. It doesn't depend on AppKit, and it has unit tests. The app holds the rest.
+- **No modal dialogs** for links, because they hold up other work.
+- **Distribution:** signed with a Developer ID and notarized, outside the Mac App Store. The store's sandbox would stop us from controlling Claude and reading its arguments.
+- **Updates:** [Sparkle](https://sparkle-project.org), before the first public release.
+- **Demo mode:** invented accounts, for screenshots and interface tests.
+
+## Stages
+
+### 1. Account links
+
+Find the accounts, write `accounts.json`, and deliver account links. Juggler can keep running and receiving Claude links. The chooser has a basic form here, for the links that ask.
+
+Accounts are found from the running Claude processes, and remembered with the app that they were opened from. A closed account can therefore be opened again from its existing copy.
+
+Test:
+
+- [ ] A link delivered to a real Claude opens the right session. Note what macOS asks.
+- [ ] Links from a browser, from Terminal and from a Qt app arrive unchanged.
+- [ ] A link to a closed account arrives. Measure how long Claude needs to be ready, and look for a better signal than a fixed wait.
+- [ ] The account comes forward from another Space.
+- [ ] Links with a made-up code leave no trace of the code in the log.
+
+### 2. Claude links
+
+Receive Claude links, choose the account, and complete the chooser, the messages and the Links page. Turn off link routing in Juggler while testing.
+
+Test:
+
+- [ ] A real connector sign-in arrives as a Claude link, and finishes in the chosen account. If connector sign-ins don't arrive as Claude links, stop and rethink this stage.
+- [ ] A connector link sent to the wrong account. Use a connector that is easy to disconnect.
+- [ ] The account preselected for sign-ins is the right one. Record this for a few days of normal use.
+- [ ] The links return to the previous app when our app quits.
+- [ ] The chooser appears without bringing the settings window forward, and the focus then moves to Claude.
+
+### 3. Account management
+
+Create accounts and copies, set icons, correct starts from the Dock, refresh copies after Claude updates, and take over accounts from Juggler. The first public release follows.
+
+Test:
+
+- [ ] A start from the Dock is corrected. Note how long the wrong account is visible, both while the default account is open and while it is closed.
+- [ ] Claude updates itself while an account is open, and the account comes back with its folders and icon.
+- [ ] An account taken over from Juggler keeps its sign-in, connectors and Claude Code sessions.
+- [ ] `codesign --verify` passes on each copy.
+- [ ] A disk that isn't APFS gives a clear message.
+
+Before the release:
+
+- [ ] Check Anthropic's terms on using several accounts, and its rules on using its name. Describe the app as unofficial.
+- [ ] Credit MultiClaude and Juggler in the README.
+
+### 4. ChatGPT
+
+Add ChatGPT to the table of supported apps, with its kinds of link.
+
+Test:
+
+- [ ] Two ChatGPT accounts run at the same time and stay signed in.
+- [ ] We can read a running ChatGPT's folders from its environment.
+- [ ] Repeat the tests of stages 1 to 3 that apply.
+
+## Open points
+
+- **Focus:** a floating chooser that doesn't bring our other windows forward may not be allowed to pass the focus to Claude. Test this early in stage 1.
+- **Finding a session's account:** Claude Code lists running sessions in `sessions/<pid>.json` in its code folder, with the IDs that the links use. This format isn't documented. Sessions that aren't running need another way, or a question.
+- **Juggler taking the links back:** we don't know whether it does this while both apps run.
+- **"Keep in Dock":** a button that adds an account's icon to the Dock was suggested, and isn't decided.
+- **Bundle ID:** to be chosen before stage 1. Changing it later makes macOS ask for permissions again.

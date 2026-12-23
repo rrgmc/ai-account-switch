@@ -1,6 +1,6 @@
 # Lessons learned: several Claude desktop accounts on one Mac
 
-These notes come from adding an account chooser to a fork of MultiClaude, using that fork beside Juggler, and reading how Claude handles its links. They are the starting point for this project: an app much like Juggler, with a better interface for routing callback links.
+These notes come from adding an account chooser to a fork of MultiClaude, using that fork beside Juggler, and reading how Claude handles its links. They are the starting point for this project: an app much like Juggler, with a better interface for routing callback links. [Design](design.md) says what we decided to build.
 
 Checked on 23 December 2026 with macOS 27.3, Claude 19.56994.1, Juggler 0.5.3 and MultiClaude 1.13.1.
 
@@ -9,7 +9,7 @@ Each finding has a label, because Claude's internals can change in any release:
 - **Tested**: we saw it happen.
 - **Code**: read in Claude's shipped code or in MultiClaude's source, not tried.
 - **Reported**: stated by Juggler's or MultiClaude's authors.
-- **Idea**: a proposal for this project.
+- **Idea**: a proposal for this project. Where it differs from [Design](design.md), follow the design.
 
 ## Main points
 
@@ -63,7 +63,7 @@ A copy started without its arguments opens the **default** account's data under 
 
 Juggler and MultiClaude both watch for this, quit the copy and reopen it correctly. (Tested: Juggler's log shows one such repair.) The repair works only while the tool is running, so Juggler's authors advise against starting accounts from the Dock.
 
-**Idea:** offer a small launcher app for the Dock that starts the account with the right folders, even when our app isn't running. MultiClaude does this. While the account is open, the Dock then shows the running copy as a second icon.
+**Idea:** offer a small launcher app for the Dock that starts the account with the right folders, even when our app isn't running. MultiClaude does this. While the account is open, the Dock then shows the running copy as a second icon. We decided against it for that reason, and correct the start instead, as Juggler does.
 
 ### Shared log
 
@@ -103,7 +103,7 @@ Claude accepts connector callbacks at `claude://claude.ai/mcp-auth-callback/…`
 
 ### Kinds of link
 
-The host and first part of the path say what a link is for. They contain no secret. (Code)
+The host and first part of the path say what a link is for. (Code)
 
 | Link starts with | Purpose | Suggested wording |
 | --- | --- | --- |
@@ -111,9 +111,15 @@ The host and first part of the path say what a link is for. They contain no secr
 | `claude://login/google-auth`, `claude://claude.ai/magic-link`, `claude://claude.ai/sso-callback` | Account sign-in | Finish signing in |
 | `claude://claude.ai/chat`, `claude://claude.ai/project` | Open a chat or project | Open a chat, Open a project |
 | `claude://claude.ai/new` | New chat | Start a new chat |
-| `claude://code`, `claude://resume` | Claude Code session | Open a Claude Code session |
+| `claude://claude.ai/epitaxy`, `claude://claude.ai/code`, `claude://code`, `claude://resume` | Claude Code session | Open a Claude Code session |
 | `claude://cowork` | Cowork task or shared artifact | Open in Cowork |
 | Anything else | Unknown | Open a Claude link |
+
+[High Raven](https://github.com/rrgmc/highraven/blob/master/docs/claude-code.md) tried the session links (Tested there):
+
+- `claude://claude.ai/epitaxy/local_…` brings a session of the desktop app to the front.
+- `claude://claude.ai/code/session_…` opens a terminal session by its Remote Control ID, without taking it over.
+- `claude://resume?session=…` takes a terminal session over, even while the terminal has it open.
 
 Juggler also routes `codex://` links for the ChatGPT app. Keep the scheme and the link kinds in a table, so that another app can be added later.
 
@@ -173,10 +179,32 @@ Opening the link normally would send it back to our own app. Send the "open URL"
 
 ## Protecting links
 
-- Never log, show or save a full link. Keep only the scheme, the host and the first part of the path. Replace the rest with `…`. This includes the part after `#`, where email sign-in links carry their code. (Code)
+- Never log, show or save a full link. Email sign-in links carry their code after `#`. (Code)
+- For a recognized link, log only its kind, such as "chat". For any other link, log only the scheme and the host. MultiClaude also logs the first part of the path, but in an unknown link that part could be an ID.
 - Keep waiting links in memory only, and drop them when they are used, cancelled or the app quits.
 - Leave links out of crash reports, notifications and the clipboard.
 - Test with invented links that contain a recognizable fake code, then search the log for that code.
+
+## Other apps
+
+### ChatGPT
+
+Juggler supports the ChatGPT desktop app too. We read version 26.1218.42203 and didn't run a second account. (Code)
+
+- Its bundle ID is `com.openai.codex`, and its links start with `codex://`.
+- The `CODEX_ELECTRON_USER_DATA_PATH` environment variable sets the app's folder. `CODEX_HOME` sets the folder for Codex.
+- The folder isn't in the process's arguments. To find the running accounts, read the process's environment. We haven't tried this.
+- Connector sign-ins return at `codex://connector/oauth_callback`, so they need routing as Claude's do.
+- It makes itself the default app for its links when it starts.
+
+### Antigravity
+
+We looked at Google's Antigravity app, version 2.42.0, and left it out. We didn't run two accounts.
+
+- It is an Electron app, so `--user-data-dir` should separate its app folder. Its other data is in `~/.gemini`, and we found no documented way to move that.
+- The Keychain holds one Antigravity sign-in, under the service `gemini` and the account `antigravity`. (Tested) [One report](https://github.com/pingdotgg/t3code/issues/50337) says that all copies share it, so the last sign-in wins. [Another project](https://github.com/openbot-hub/openbot/issues/33428) found its accounts separate. Neither is about running two desktop apps.
+- The variable `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` is said to keep the sign-in in a file instead. The app contains it. (Code) We found no test of it with the desktop app.
+- [Google's terms](https://antigravity.google/terms/) forbid sharing or pooling plans across several users. They don't mention one person with several accounts. [An article](https://flaviocopes.com/google-ai-account-bans/) reports a Google support reply that several accounts running at once on one computer look like pooling. We couldn't open that reply.
 
 ## Interface lessons
 
@@ -184,6 +212,7 @@ Opening the link normally would send it back to our own app. Send the "open URL"
 - **Show which account is active**, even while the pointer is over its row. MultiClaude replaces that label with a quit button.
 - **Keep quit away from the main click.** A quit button that appears under the pointer is easy to press by mistake.
 - **Explain dependent settings.** If one setting needs another, dim it and say what it needs.
+- **Give the link chooser its own window, and close it after the choice.** Juggler shows links in its main window and leaves that open.
 - **Leave out unrelated features.** MultiClaude also manages keep-awake, scrolling and usage. This project doesn't need them.
 
 ## Code structure and tests
@@ -194,11 +223,11 @@ Opening the link normally would send it back to our own app. Send the "open URL"
 - Test with windows on different Spaces. A test on one Space misses problems.
 - Use our own bundle ID, URL scheme and data folder, so the app can be installed beside Juggler.
 
-**Suggestion:** build it in Swift with AppKit and SwiftUI. Most of the hard parts are macOS features: Apple Events, app activation, default apps and custom icons. Juggler shows that Tauri (Rust with a web interface) also works.
+**Decision:** build it in Swift with AppKit and SwiftUI. Most of the hard parts are macOS features: Apple Events, app activation, default apps and custom icons. Juggler shows that Tauri (Rust with a web interface) also works.
 
 ## Test first
 
-These answers affect the design, so get them before building much.
+These answers affect the design, so get them before building much. [Design](design.md#stages) says in which stage we test the first five. The last one isn't planned, because the design uses `--user-data-dir`.
 
 1. **Do connector sign-ins arrive as `claude://` links while another app receives them?** Build a small app that becomes the default, logs only the redacted link, and passes it on. Then connect a connector in one account.
 2. **What happens when a connector link goes to the wrong account?** Does it fail with a message, fail silently, or connect to the wrong account?
@@ -210,6 +239,6 @@ These answers affect the design, so get them before building much.
 ## Sources
 
 - [Juggler](https://madewithlove.com/about/playground/juggler/), by madewithlove. The app states an MIT licence. On the date above, the GitHub repository it links to wasn't public.
-- [MultiClaude](https://github.com/QuentinCar0n/multiclaude), by Soma Labs, Apache 2.0. If code is copied from it, keep its licence and `NOTICE`, and mark changed files.
-- Our MultiClaude fork, branch `link-chooser`, which isn't published. It holds the tested decision function, waiting list and chooser.
+- [MultiClaude](https://github.com/QuentinCar0n/multiclaude), by Soma Labs, Apache 2.0. We use its ideas and copy no code from it.
+- Our MultiClaude fork, branch `link-chooser`, which isn't published. It holds the tested decision function, waiting list and chooser. We copy no code from it either.
 - Claude's own code and logs, read on the date above.
