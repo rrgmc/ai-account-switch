@@ -7,15 +7,20 @@ options:
 packages:
   AccountSwitchCore:
     path: ../Core
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.11.1
 settings:
   base:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: 0.1.0
     CURRENT_PROJECT_VERSION: 1
-    # Local builds are signed ad hoc. A release needs a Developer ID.
+    # Local builds are signed ad hoc. With the hardened runtime, macOS then refuses to load Sparkle,
+    # because the app and the framework have no common team. A release needs a Developer ID, and
+    # ENABLE_HARDENED_RUNTIME=YES for the notarization.
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
-    ENABLE_HARDENED_RUNTIME: true
+    ENABLE_HARDENED_RUNTIME: false
 targets:
   AIAccountSwitch:
     type: application
@@ -23,9 +28,16 @@ targets:
     sources: [Sources]
     dependencies:
       - package: AccountSwitchCore
+      - package: AccountSwitchCore
+        product: CopyIcons
+      - package: Sparkle
     settings:
       base:
         PRODUCT_NAME: AI Account Switch
+        # Where the app finds its updates, and the key that signs them. While one is empty, the app
+        # never looks for updates. Pass both to xcodebuild for a release.
+        SPARKLE_FEED_URL: ""
+        SPARKLE_PUBLIC_KEY: ""
         PRODUCT_MODULE_NAME: AIAccountSwitch
         PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.ai-account-switch
       # macOS registers every build, so a Debug build must not declare the real scheme. To build
@@ -43,6 +55,10 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         NSHumanReadableCopyright: Copyright © 2026 Rangel Reale
         NSAppleEventsUsageDescription: AI Account Switch gives each link to the account that you chose.
+        SUFeedURL: $(SPARKLE_FEED_URL)
+        SUPublicEDKey: $(SPARKLE_PUBLIC_KEY)
+        # Without this, Sparkle asks in a dialog of its own. The General page has the switch.
+        SUEnableAutomaticChecks: true
         CFBundleURLTypes:
           - CFBundleURLName: com.rrgmc.ai-account-switch.account-link
             CFBundleTypeRole: Editor
