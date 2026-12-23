@@ -15,6 +15,13 @@ final class SystemDefaultApps: DefaultAppSystem {
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didActivateApplicationNotification] {
             center.addObserver(self, selector: #selector(appChanged), name: name, object: nil)
         }
+        // macOS doesn't tell us about a new default app, or about the start of a menu bar app that
+        // takes the links.
+        let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.onActivity?() }
+        }
+        timer.tolerance = 15
+        RunLoop.main.add(timer, forMode: .common)
     }
 
     @objc private func appChanged(_ notification: Notification) {

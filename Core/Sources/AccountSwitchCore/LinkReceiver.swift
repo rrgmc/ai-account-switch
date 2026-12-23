@@ -26,8 +26,9 @@ public struct LinkApp: Codable, Equatable, Sendable {
 /// The part of the system that knows which app receives the links of a scheme.
 @MainActor
 public protocol DefaultAppSystem: AnyObject {
-    /// Called when any app starts or comes forward, with its bundle ID.
+    /// Called when an app starts, with its bundle ID.
     var onAppStart: ((String) -> Void)? { get set }
+    /// Called when the default app could have changed.
     var onActivity: (() -> Void)? { get set }
 
     /// Our own app.
@@ -92,6 +93,8 @@ public final class LinkReceiver {
     @ObservationIgnored private var regaining: Task<Void, Never>?
     @ObservationIgnored private var wasRefused = false
     @ObservationIgnored private var wasNotSaved = false
+    /// Before our first step, another app having the links is no news.
+    @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var isStopped = false
 
     public init(
@@ -180,6 +183,8 @@ public final class LinkReceiver {
             new = settings.value.links.isHolding && isOurs ? .notReturned : .off
         } else if isOurs {
             new = .receiving
+        } else if !hasStarted {
+            new = .off
         } else if regaining != nil, isClaude(current) {
             new = .regaining
         } else if wasRefused {
@@ -197,6 +202,7 @@ public final class LinkReceiver {
     private func change(_ step: @escaping @MainActor () async -> Void) async {
         let previous = lastChange
         changes += 1
+        hasStarted = true
         let task = Task {
             await previous?.value
             await step()

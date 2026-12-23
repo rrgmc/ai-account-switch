@@ -123,6 +123,8 @@ struct ReceiverTests {
 
         system.current = another
         let second = try receiver()
+        // The icon must not warn before we have tried.
+        #expect(second.status == .off && !second.needsUser)
         await second.start()
         #expect(second.status == .receiving && second.nextApp == another)
     }
