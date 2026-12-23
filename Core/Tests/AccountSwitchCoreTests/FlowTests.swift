@@ -5,6 +5,7 @@ import Testing
 @MainActor
 final class FakeRuntime: AccountRuntime {
     var onChange: (() -> Void)?
+    var onBrowserForward: ((Int32) -> Void)?
     var running: [ObservedProcess] = []
     var frontProcess: Int32?
     var permissionNow = ControlPermission.granted

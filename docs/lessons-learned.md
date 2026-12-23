@@ -83,6 +83,8 @@ macOS sends every `claude://` link to one default app. To route links, our app m
 - **Claude takes the links back when it starts.** Take them again a few seconds after each Claude launch. MultiClaude waits about 6 seconds. (Reported)
 - **Other tools compete.** Only one of Juggler, MultiClaude and this app can receive links. Show which app has them now, and warn when it isn't ours.
 - **Give the links back to the previous app.** MultiClaude always gives them to Claude, even when Juggler had them before. Save the previous app and restore it when routing is turned off or the app quits. (Tested)
+- **macOS doesn't tell us when the default app changes.** It doesn't announce the start of a menu bar app either, and such an app can take the links. We also look once a minute. (Tested with test apps)
+- **Changing the default app needs no answer from the user.** macOS 27.3 did it at once for a scheme of our own, and for an app with ad hoc signing. (Tested with a test scheme, not with `claude`)
 - **A link can start our app.** If our app is closed or has crashed while it is the default, macOS opens it to deliver the link. Handle a link that arrives during launch.
 
 ### Being the default app changes account sign-in
@@ -124,6 +126,8 @@ The host and first part of the path say what a link is for. (Code)
 - `claude://claude.ai/code/session_…` opens a terminal session by its Remote Control ID, without taking it over.
 - `claude://resume?session=…` takes a terminal session over, even while the terminal has it open.
 
+Claude Code writes `sessions/<pid>.json` in its code folder for each running session. High Raven's notes name the fields `hostSessionId`, for `epitaxy` links, and `bridgeSessionId`, for `code` links. Its ID can start with `session_` or `cse_`. For `resume` links we expect `sessionId`, which the notes don't mention. (Reported; not tried here)
+
 Juggler also routes `codex://` links for the ChatGPT app. Keep the scheme and the link kinds in a table, so that another app can be added later.
 
 ## Designing the link chooser
@@ -140,7 +144,7 @@ MultiClaude preselects the account in front, or the one used last. That is wrong
 
 **Idea:** record which Claude was in front each time a browser comes forward. When a sign-in link arrives, preselect that account and say why: "Work was open when your browser came forward". This is only a guess, so still ask.
 
-The default browser may be a picker app that opens another browser. Recognize browsers by whether they can open `https` links, not only by the default setting.
+The default browser may be a picker app that opens another browser. Recognize browsers by whether they can open `https` links, not only by the default setting. Some terminals, media players and automation tools can open them too, so this finds more than browsers. (Tested)
 
 **Idea:** for a Claude Code session link, look for the session in each account's Claude Code folder. If exactly one account has it, preselect that account.
 

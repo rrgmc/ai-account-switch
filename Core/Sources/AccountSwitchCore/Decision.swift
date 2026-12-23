@@ -1,6 +1,9 @@
 /// Why an account is preselected in the chooser.
 public enum PreselectionReason: Sendable, Equatable {
     case namedByLink
+    /// It was in front when a browser last came forward.
+    case beforeBrowser
+    case usedLast
 }
 
 public struct Preselection: Sendable, Equatable {
@@ -20,6 +23,10 @@ public struct Question: Sendable, Equatable {
         case unknownAccount
         /// The link names this account, which belongs to another app than the link.
         case otherApp(named: AccountID)
+        /// The saved rule names an account that doesn't exist.
+        case ruleWithoutAccount
+        /// An app is running whose account we can't tell, so the list may not be complete.
+        case unrecognizedApp
     }
 
     /// Nil when there is no real link, and the user chooses an account to open.
@@ -27,14 +34,18 @@ public struct Question: Sendable, Equatable {
     public var accounts: [AccountID]
     public var preselection: Preselection?
     public var notice: Notice?
+    /// The user can save the answer as the rule of the link's group.
+    public var canRemember: Bool
 
     public init(
-        kind: LinkKind?, accounts: [AccountID], preselection: Preselection? = nil, notice: Notice? = nil
+        kind: LinkKind?, accounts: [AccountID], preselection: Preselection? = nil, notice: Notice? = nil,
+        canRemember: Bool = false
     ) {
         self.kind = kind
         self.accounts = accounts
         self.preselection = preselection
         self.notice = notice
+        self.canRemember = canRemember
     }
 }
 
@@ -54,17 +65,49 @@ public enum Decision: Sendable, Equatable {
     case refuse(Refusal)
 }
 
-/// What a decision depends on, besides the link. Saved rules, the account that has a session, and
-/// other ways to preselect an account belong here.
+/// What we found out about one link when it arrived.
+public struct LinkClues: Sendable, Equatable {
+    /// The accounts that have the link's session. Empty when we don't know.
+    public var withSession: Set<AccountID>
+    /// The account that was in front when a browser last came forward.
+    public var beforeBrowser: AccountID?
+    public var usedLast: AccountID?
+
+    public init(withSession: Set<AccountID> = [], beforeBrowser: AccountID? = nil, usedLast: AccountID? = nil) {
+        self.withSession = withSession
+        self.beforeBrowser = beforeBrowser
+        self.usedLast = usedLast
+    }
+}
+
+/// What a decision depends on, besides the link.
 public struct DecisionContext: Sendable {
     public var catalog: AppCatalog
     public var accounts: [Account]
     public var open: Set<AccountID>
+    public var rules: LinkRules
+    public var clues: LinkClues
+    /// An app is running whose account we can't tell.
+    public var hasUnknownAccount: Bool
 
-    public init(catalog: AppCatalog, accounts: [Account], open: Set<AccountID>) {
+    public init(
+        catalog: AppCatalog, accounts: [Account], open: Set<AccountID>, rules: LinkRules = LinkRules(),
+        clues: LinkClues = LinkClues(), hasUnknownAccount: Bool = false
+    ) {
         self.catalog = catalog
         self.accounts = accounts
         self.open = open
+        self.rules = rules
+        self.clues = clues
+        self.hasUnknownAccount = hasUnknownAccount
+    }
+
+    fileprivate func deliver(to id: AccountID) -> Decision {
+        open.contains(id) ? .send(id) : .openThenSend(id)
+    }
+
+    fileprivate func accounts(of app: SupportedApp) -> [AccountID] {
+        accounts.filter { $0.app == app.id }.map(\.id)
     }
 }
 
@@ -72,7 +115,8 @@ extension Decision {
     /// Decides about an account link. This has no side effects.
     ///
     /// Any web page can open an account link. A sign-in link therefore asks even when it names an
-    /// account, and even when only one account exists.
+    /// account, and even when only one account exists. Saved rules don't apply, because the link
+    /// itself names the account.
     public static func decide(_ link: AccountLink, in context: DecisionContext) -> Decision {
         let catalog = context.catalog
         let usable = context.accounts.filter { catalog.app(id: $0.app) != nil }
@@ -86,7 +130,7 @@ extension Decision {
         guard let app = catalog.app(for: realLink) else { return .refuse(.unsupportedLink) }
 
         let kind = app.kind(of: realLink)
-        let choices = usable.filter { $0.app == app.id }.map(\.id)
+        let choices = context.accounts(of: app)
         guard !choices.isEmpty else { return .refuse(.noAccounts) }
         guard let named else {
             return .ask(Question(kind: kind, accounts: choices, notice: .unknownAccount))
@@ -98,6 +142,59 @@ extension Decision {
             let preselection = Preselection(account: named.id, reason: .namedByLink)
             return .ask(Question(kind: kind, accounts: choices, preselection: preselection))
         }
-        return context.open.contains(named.id) ? .send(named.id) : .openThenSend(named.id)
+        return context.deliver(to: named.id)
+    }
+
+    /// Decides about a link that names no account, with the rules in "Choosing the account" of the
+    /// design. This has no side effects.
+    public static func decide(_ link: RawLink, in context: DecisionContext) -> Decision {
+        guard let app = context.catalog.app(for: link) else { return .refuse(.unsupportedLink) }
+        let choices = context.accounts(of: app)
+        guard let first = choices.first else { return .refuse(.noAccounts) }
+        let kind = app.kind(of: link)
+        var question = Question(
+            kind: kind, accounts: choices, preselection: preselection(kind.group, choices, context.clues),
+            notice: context.hasUnknownAccount ? .unrecognizedApp : nil)
+
+        // 1. An app that we can't recognize could be a second account.
+        if choices.count == 1, !context.hasUnknownAccount { return context.deliver(to: first) }
+        // 2.
+        if kind.group.alwaysAsks { return .ask(question) }
+        question.canRemember = true
+        // 3.
+        switch context.rules[app.id, kind.group] {
+        case .account(let id):
+            if choices.contains(id) { return context.deliver(to: id) }
+            question.notice = .ruleWithoutAccount
+            return .ask(question)
+        case .ask:
+            return .ask(question)
+        case .automatic:
+            break
+        }
+        // 4.
+        let withSession = choices.filter(context.clues.withSession.contains)
+        if kind.group == .sessions, withSession.count == 1 { return context.deliver(to: withSession[0]) }
+        // 5.
+        return .ask(question)
+    }
+
+    /// The session to look for before the decision. Nil when it can't change the decision.
+    static func sessionToFind(for link: RawLink, in context: DecisionContext) -> SessionReference? {
+        guard let app = context.catalog.app(for: link), case .ask(let question) = decide(link, in: context),
+              question.kind?.group == .sessions, context.rules[app.id, .sessions] == .automatic
+        else { return nil }
+        return app.session(in: link)
+    }
+
+    private static func preselection(
+        _ group: LinkGroup, _ choices: [AccountID], _ clues: LinkClues
+    ) -> Preselection? {
+        let guess: (account: AccountID?, reason: PreselectionReason) = switch group {
+        case .signIn: (clues.beforeBrowser, .beforeBrowser)
+        case .unknown, .chats, .sessions, .cowork: (clues.usedLast, .usedLast)
+        }
+        guard let account = guess.account, choices.contains(account) else { return nil }
+        return Preselection(account: account, reason: guess.reason)
     }
 }

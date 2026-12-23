@@ -38,6 +38,17 @@ public struct AccountRegister: Equatable, Sendable {
         return id
     }
 
+    mutating func rename(_ id: AccountID, to name: String) {
+        guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
+        accounts[index].name = name
+    }
+
+    mutating func changeID(from old: AccountID, to new: AccountID) {
+        guard let index = accounts.firstIndex(where: { $0.id == old }) else { return }
+        accounts[index].id = new
+        appPaths[new] = appPaths.removeValue(forKey: old)
+    }
+
     /// "Work" for a folder called `Claude-Work`.
     static func name(forAppFolder folder: String, app: SupportedApp) -> String {
         let path = URL(fileURLWithPath: folder).standardizedFileURL

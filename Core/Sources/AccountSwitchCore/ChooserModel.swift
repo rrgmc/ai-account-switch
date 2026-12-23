@@ -4,8 +4,8 @@ import Observation
 @MainActor @Observable
 public final class ChooserModel {
     public struct Row: Identifiable, Equatable, Sendable {
-        public let account: Account
-        public let isOpen: Bool
+        public fileprivate(set) var account: Account
+        public fileprivate(set) var isOpen: Bool
         public var id: AccountID { account.id }
 
         public init(account: Account, isOpen: Bool) {
@@ -30,13 +30,17 @@ public final class ChooserModel {
 
     public let title: String
     public let notice: String?
-    public let rows: [Row]
-    public let preselection: Preselection?
+    public private(set) var rows: [Row]
+    /// Nil when the answer can't become a rule.
+    public let rememberLabel: String?
+    /// The checkbox under the accounts.
+    public var remembers = false
     public private(set) var highlighted: AccountID?
     /// How many other links wait for an answer.
     public var waiting = 0
 
     private let isLink: Bool
+    private var preselection: Preselection?
 
     @ObservationIgnored private var shownAt: ContinuousClock.Instant?
     @ObservationIgnored private var onAnswer: ((Answer) -> Void)?
@@ -53,11 +57,16 @@ public final class ChooserModel {
             case .otherApp(let named):
                 let name = accounts.first { $0.id == named }?.name ?? named.text
                 return "The link names \(name), which belongs to another app."
+            case .ruleWithoutAccount:
+                return "The account that you saved for these links doesn't exist any more."
+            case .unrecognizedApp:
+                return "An open app can't be matched to an account, so an account could be missing here."
             }
         }
         let choices = question.accounts.compactMap { id in accounts.first { $0.id == id } }
         rows = (choices.filter { open.contains($0.id) } + choices.filter { !open.contains($0.id) })
             .map { Row(account: $0, isOpen: open.contains($0.id)) }
+        rememberLabel = question.canRemember ? question.kind.map { "Remember for \($0.group.nameInSentence)" } : nil
         preselection = question.preselection
         highlighted = question.preselection?.account
         self.onAnswer = onAnswer
@@ -76,6 +85,25 @@ public final class ChooserModel {
         guard let preselection, preselection.account == row.id else { return nil }
         switch preselection.reason {
         case .namedByLink: return "Named by the link"
+        case .beforeBrowser: return "In front when your browser opened"
+        case .usedLast: return "Used last"
+        }
+    }
+
+    /// An account opened, closed or changed while the window is visible. The rows keep their order,
+    /// so that a click or a number key can't hit another account.
+    func update(accounts: [Account], open: Set<AccountID>) {
+        for index in rows.indices {
+            let old = rows[index].account
+            guard let new = accounts.first(where: { $0.app == old.app && $0.appFolder == old.appFolder })
+            else { continue }
+            rows[index].account = new
+            rows[index].isOpen = open.contains(new.id)
+            guard new.id != old.id else { continue }
+            if highlighted == old.id { highlighted = new.id }
+            if let preselection, preselection.account == old.id {
+                self.preselection = Preselection(account: new.id, reason: preselection.reason)
+            }
         }
     }
 

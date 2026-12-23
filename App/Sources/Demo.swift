@@ -4,6 +4,8 @@ import Foundation
 /// The invented accounts.
 enum DemoData {
     static let standInBundleID = "com.rrgmc.ai-account-switch.link-target"
+    /// Stands in for `claude`. A Debug build declares it.
+    static let linkScheme = "ai-account-switch-test"
 
     static func appPath(_ name: String) -> String { "/Invented/\(name).app" }
 
@@ -23,7 +25,9 @@ enum DemoData {
 
     static func write(to folder: URL, catalog: AppCatalog, target: URL?) throws {
         let accounts = accounts(catalog)
-        var settings = PrivateSettings()
+        // The accounts start anew, and the other settings stay, so that a restart can be tested.
+        var settings = (try? SettingsFile(folder: folder).read()) ?? PrivateSettings()
+        settings.appPaths = [:]
         for account in accounts {
             let name = account.id.text == "personal" ? "Claude" : "Claude \(account.name)"
             settings.appPaths[account.id.text] = target?.path ?? appPath(name)
@@ -37,6 +41,7 @@ enum DemoData {
 @MainActor
 final class InventedRuntime: AccountRuntime {
     var onChange: (() -> Void)?
+    var onBrowserForward: ((Int32) -> Void)?
     private(set) var frontProcess: Int32?
     private var running: [ObservedProcess] = []
     private let catalog: AppCatalog
@@ -85,4 +90,23 @@ final class InventedRuntime: AccountRuntime {
         frontProcess = nextPID
         nextPID -= 1
     }
+}
+
+/// Plays the part of macOS that knows the default apps. It changes nothing outside our app.
+@MainActor
+final class InventedDefaultApps: DefaultAppSystem {
+    var onAppStart: ((String) -> Void)?
+    var onActivity: (() -> Void)?
+    let ownApp = LinkApp(bundleID: "com.example.own", path: "/Invented/AI Account Switch.app")
+    static let otherTool = LinkApp(bundleID: "com.example.tool", path: "/Invented/Other Tool.app")
+    var current: LinkApp? = otherTool
+    var refuses = false
+    var isDeclared = true
+
+    func canReceive(_ scheme: String) -> Bool { isDeclared }
+    func defaultApp(for scheme: String) -> LinkApp? { current }
+    func setDefaultApp(_ app: LinkApp, for scheme: String) async { if !refuses { current = app } }
+    func app(at path: String) -> LinkApp? { path == Self.otherTool.path ? Self.otherTool : nil }
+    func app(bundleID: String) -> LinkApp? { bundleID == Self.otherTool.bundleID ? Self.otherTool : nil }
+    func wait(_ time: Duration) async { try? await Task.sleep(for: time) }
 }

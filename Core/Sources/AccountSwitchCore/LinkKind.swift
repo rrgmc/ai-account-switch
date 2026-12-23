@@ -8,6 +8,19 @@ public enum LinkGroup: String, Sendable, CaseIterable {
 
     /// Links of these groups can sign an account in, so the user always chooses the account.
     public var alwaysAsks: Bool { self == .signIn || self == .unknown }
+
+    /// Shown in the settings, and after "Remember for" in the chooser.
+    public var name: String {
+        switch self {
+        case .signIn: "Sign-in and connectors"
+        case .unknown: "Unknown links"
+        case .chats: "Chats and projects"
+        case .sessions: "Claude Code sessions"
+        case .cowork: "Cowork"
+        }
+    }
+
+    var nameInSentence: String { self == .chats ? "chats and projects" : name }
 }
 
 /// What a link is for.

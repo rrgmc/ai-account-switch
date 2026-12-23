@@ -5,6 +5,7 @@ import AppKit
 @MainActor
 final class SystemRuntime: AccountRuntime {
     var onChange: (() -> Void)?
+    var onBrowserForward: ((Int32) -> Void)?
 
     private let catalog: AppCatalog
     private let readiness: any ReadinessCheck
@@ -35,7 +36,9 @@ final class SystemRuntime: AccountRuntime {
             guard app != .current else { return }
             let previous = lastFront
             lastFront = app
-            if supportedApp(app) != nil || previous.flatMap(supportedApp) != nil { onChange?() }
+            let wasSupported = previous.flatMap(supportedApp) != nil
+            if supportedApp(app) != nil || wasSupported { onChange?() }
+            if wasSupported, let previous, isBrowser(app) { onBrowserForward?(previous.processIdentifier) }
         } else if supportedApp(app) != nil {
             onChange?()
         }
@@ -43,6 +46,14 @@ final class SystemRuntime: AccountRuntime {
 
     private func supportedApp(_ app: NSRunningApplication) -> SupportedApp? {
         app.bundleIdentifier.flatMap(catalog.app(bundleID:))
+    }
+
+    /// The default browser can be an app that opens another browser, so any app that opens `https`
+    /// links counts.
+    private func isBrowser(_ app: NSRunningApplication) -> Bool {
+        guard supportedApp(app) == nil, let id = app.bundleIdentifier, let link = URL(string: "https://example.com")
+        else { return false }
+        return NSWorkspace.shared.urlsForApplications(toOpen: link).contains { Bundle(url: $0)?.bundleIdentifier == id }
     }
 
     var frontProcess: Int32? { lastFront?.processIdentifier }

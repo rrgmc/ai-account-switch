@@ -2,7 +2,7 @@
 
 AI Account Switch is a macOS menu bar app for people who use several Claude desktop accounts on one Mac. It gives each account its own Claude app, and it sends each link to the right account.
 
-This document says what we will build. [Lessons learned](lessons-learned.md) says how Claude, Juggler and MultiClaude behave, and how sure we are of each fact. Stage 1 is built, except for its tests with a real Claude. The later stages aren't built yet.
+This document says what we will build. [Lessons learned](lessons-learned.md) says how Claude, Juggler and MultiClaude behave, and how sure we are of each fact. Stages 1 and 2 are built, except for their tests with a real Claude. The later stages aren't built yet.
 
 ## Decisions
 
@@ -299,6 +299,16 @@ Test:
 
 Receive Claude links, choose the account, and complete the chooser, the messages and the Links page. Turn off link routing in Juggler while testing.
 
+Built, and tested with invented accounts, a stand-in app and a test scheme in place of `claude`:
+
+- Taking the links and returning them, also after a crash. We take them again 6 and 15 seconds after a start of Claude, and only from Claude. When another app takes them, the icon, the panel and the Links page say so, and the user decides.
+- The five rules, the saved rules, and the account to preselect with its reason. Rule 1 doesn't apply while a Claude is open that we can't match to an account, because it could be a second one.
+- Finding a session's account in the files that Claude Code writes for running sessions. When the search isn't complete within a second, we ask.
+- The complete chooser. "Remember" appears only for plain Claude links, because an account link doesn't use the rules.
+- The settings window, with the Links and Accounts pages.
+
+No real Claude link has been received yet.
+
 Test:
 
 - [ ] A real connector sign-in arrives as a Claude link, and finishes in the chosen account. If connector sign-ins don't arrive as Claude links, stop and rethink this stage.
@@ -337,6 +347,7 @@ Test:
 ## Open points
 
 - **Focus:** a floating chooser that doesn't bring our other windows forward may not be allowed to pass the focus to Claude. The code of stage 1 activates our app first, and then passes the focus on. This isn't tested yet.
-- **Finding a session's account:** Claude Code lists running sessions in `sessions/<pid>.json` in its code folder, with the IDs that the links use. This format isn't documented. Sessions that aren't running need another way, or a question.
+- **Finding a session's account:** Claude Code lists running sessions in `sessions/<pid>.json` in its code folder, with the IDs that the links use. This format isn't documented, and stage 2 hasn't been tried with real files. We ask about sessions that aren't running.
+- **What counts as a browser:** some terminals and automation tools can open `https` links too. Switching from Claude to one of them can therefore change the account that is preselected for a sign-in.
 - **Juggler taking the links back:** we don't know whether it does this while both apps run.
 - **"Keep in Dock":** a button that adds an account's icon to the Dock was suggested, and isn't decided.

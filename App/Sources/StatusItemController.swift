@@ -7,24 +7,42 @@ final class StatusItemController: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let directory: AccountDirectory
     private let coordinator: LinkCoordinator
+    private let receiver: LinkReceiver
+    private let settings: SettingsWindowController
     private let isDemo: Bool
     private var panel: FloatingPanel?
     private var clickMonitor: Any?
 
-    static var icon: NSImage? {
-        let image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: "AI Account Switch")
+    static func icon(needsUser: Bool) -> NSImage? {
+        let image = NSImage(
+            systemSymbolName: needsUser ? "exclamationmark.triangle" : "arrow.triangle.branch",
+            accessibilityDescription: needsUser ? "AI Account Switch needs attention" : "AI Account Switch")
         image?.isTemplate = true
         return image
     }
 
-    init(directory: AccountDirectory, coordinator: LinkCoordinator, isDemo: Bool) {
+    init(
+        directory: AccountDirectory, coordinator: LinkCoordinator, receiver: LinkReceiver,
+        settings: SettingsWindowController, isDemo: Bool
+    ) {
         self.directory = directory
         self.coordinator = coordinator
+        self.receiver = receiver
+        self.settings = settings
         self.isDemo = isDemo
         super.init()
-        item.button?.image = Self.icon
         item.button?.target = self
         item.button?.action = #selector(toggle)
+        updateIcon()
+    }
+
+    /// Runs again after each change of the values that it reads.
+    private func updateIcon() {
+        withObservationTracking {
+            item.button?.image = Self.icon(needsUser: receiver.needsUser || directory.problem != nil)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.updateIcon() }
+        }
     }
 
     @objc private func toggle() {
@@ -33,8 +51,9 @@ final class StatusItemController: NSObject {
 
     private func open() {
         directory.refresh()
+        receiver.check()
         let view = PanelView(
-            directory: directory, lastResult: coordinator.lastResult, isDemo: isDemo,
+            directory: directory, receiver: receiver, lastResult: coordinator.lastResult, isDemo: isDemo,
             actions: PanelView.Actions(
                 show: { [weak self] id in
                     self?.close()
@@ -44,6 +63,10 @@ final class StatusItemController: NSObject {
                     self?.close()
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(account.link, forType: .string)
+                },
+                settings: { [weak self] account in
+                    self?.close()
+                    self?.settings.show(account: account)
                 },
                 quit: { [weak self] id in
                     self?.close()

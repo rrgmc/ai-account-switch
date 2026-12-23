@@ -7,6 +7,7 @@ import AppKit
 struct AppEnvironment {
     let catalog: AppCatalog
     let runtime: any AccountRuntime
+    let defaultApps: any DefaultAppSystem
     /// Holds `accounts.json` and `settings.json`.
     let folder: URL
     let isDemo: Bool
@@ -23,13 +24,17 @@ struct AppEnvironment {
         let catalog = AppCatalog(home: FileManager.default.homeDirectoryForCurrentUser.path)
         let runtime = SystemRuntime(
             catalog: catalog, readiness: LaunchThenSettle(settleTime: .seconds(3)), mayAskForPermission: true)
-        return AppEnvironment(catalog: catalog, runtime: runtime, folder: realFolder, isDemo: false)
+        return AppEnvironment(
+            catalog: catalog, runtime: runtime, defaultApps: SystemDefaultApps(scheme: SupportedApp.claude.scheme),
+            folder: realFolder, isDemo: false)
     }
 
-    /// Without a target, no other process is involved. With a target, only the stand-in is.
+    /// Without a target, no other process is involved. With a target, only the stand-in is. The
+    /// demo's links have a scheme of their own, so nothing here can reach the real links.
     static func demo(_ options: LaunchOptions.Demo) throws -> AppEnvironment {
         let home = options.folder.appending(path: "home", directoryHint: .isDirectory).path
         var app = SupportedApp.claude
+        app.scheme = DemoData.linkScheme
         let runtime: any AccountRuntime
         let catalog: AppCatalog
         if let target = options.target {
@@ -49,6 +54,9 @@ struct AppEnvironment {
             runtime = InventedRuntime(catalog: catalog)
         }
         try DemoData.write(to: options.folder, catalog: catalog, target: options.target)
-        return AppEnvironment(catalog: catalog, runtime: runtime, folder: options.folder, isDemo: true)
+        let defaultApps: any DefaultAppSystem = options.usesRealDefaultApp
+            ? SystemDefaultApps(scheme: DemoData.linkScheme) : InventedDefaultApps()
+        return AppEnvironment(
+            catalog: catalog, runtime: runtime, defaultApps: defaultApps, folder: options.folder, isDemo: true)
     }
 }

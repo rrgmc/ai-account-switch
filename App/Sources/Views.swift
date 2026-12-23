@@ -2,27 +2,56 @@ import AccountSwitchCore
 import AppKit
 import SwiftUI
 
-/// The icon of the account's own app, or a letter when there is no such app.
+extension AccountColor {
+    var color: Color {
+        switch self {
+        case .blue: .blue
+        case .green: .green
+        case .orange: .orange
+        case .purple: .purple
+        case .pink: .pink
+        case .teal: .teal
+        case .indigo: .indigo
+        case .brown: .brown
+        }
+    }
+}
+
+/// The icon of the account's own app with the account's color, or a letter when there is no such app.
 struct AccountIcon: View {
     let account: Account
+    let color: AccountColor
     let appPath: String?
     let isDemo: Bool
-
-    private static let colors: [Color] = [.blue, .green, .orange, .purple, .pink, .teal, .indigo, .brown]
 
     var body: some View {
         if !isDemo, let appPath, FileManager.default.fileExists(atPath: appPath) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: appPath))
                 .resizable()
                 .frame(width: 26, height: 26)
+                .overlay(alignment: .bottomTrailing) {
+                    Circle()
+                        .fill(color.color)
+                        .strokeBorder(.white, lineWidth: 1.5)
+                        .frame(width: 11, height: 11)
+                        .offset(x: 2, y: 1)
+                }
         } else {
-            let color = Self.colors[account.id.text.utf8.reduce(0) { $0 + Int($1) } % Self.colors.count]
             Text(account.name.prefix(1).uppercased())
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 26, height: 26)
-                .background(color.mix(black: 0.25), in: .rect(cornerRadius: 7))
+                .background(color.color.mix(black: 0.25), in: .rect(cornerRadius: 7))
         }
+    }
+}
+
+extension AccountIcon {
+    @MainActor
+    init(_ account: Account, in directory: AccountDirectory, isDemo: Bool) {
+        self.init(
+            account: account, color: directory.color(of: account.id), appPath: directory.appPath(of: account.id),
+            isDemo: isDemo)
     }
 }
 
@@ -48,11 +77,14 @@ struct PanelView: View {
     struct Actions {
         var show: (AccountID) -> Void = { _ in }
         var copyLink: (Account) -> Void = { _ in }
+        /// Opens the settings, with this account when there is one.
+        var settings: (AccountID?) -> Void = { _ in }
         var quit: (AccountID) -> Void = { _ in }
         var quitApp: () -> Void = {}
     }
 
     let directory: AccountDirectory
+    let receiver: LinkReceiver
     let lastResult: String?
     let isDemo: Bool
     let actions: Actions
@@ -78,8 +110,8 @@ struct PanelView: View {
             }
             ForEach(directory.accounts) { account in
                 PanelRow(
-                    account: account, appPath: directory.appPath(of: account.id), state: state(of: account),
-                    isOpen: directory.openAccounts[account.id] != nil, isDemo: isDemo, actions: actions)
+                    account: account, icon: AccountIcon(account, in: directory, isDemo: isDemo),
+                    state: state(of: account), isOpen: directory.openAccounts[account.id] != nil, actions: actions)
             }
             .padding(.horizontal, 6)
 
@@ -87,8 +119,14 @@ struct PanelView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 if let problem = directory.problem {
-                    Label(text(of: problem), systemImage: "exclamationmark.triangle")
+                    Label(problem.text, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.primary)
+                }
+                if receiver.needsUser {
+                    Label(receiver.summary, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.primary)
+                } else {
+                    Text(receiver.summary)
                 }
                 Text("Last link: \(lastResult ?? "none yet")")
             }
@@ -98,11 +136,12 @@ struct PanelView: View {
             .padding(.horizontal, 14)
 
             HStack {
+                Button("Settings…") { actions.settings(nil) }
                 Spacer()
                 Button("Quit AI Account Switch", action: actions.quitApp)
-                    .buttonStyle(.borderless)
-                    .font(.caption)
             }
+            .buttonStyle(.borderless)
+            .font(.caption)
             .padding(.horizontal, 14)
             .padding(.top, 6)
             .padding(.bottom, 10)
@@ -115,21 +154,22 @@ struct PanelView: View {
         if directory.front == account.id { return "In front" }
         return directory.openAccounts[account.id] == nil ? "Closed" : "Open"
     }
+}
 
-    private func text(of problem: AccountDirectory.StorageProblem) -> String {
-        switch problem {
+extension AccountDirectory.StorageProblem {
+    var text: String {
+        switch self {
         case .unreadable: "The saved accounts can't be read. Changes aren't saved."
-        case .notSaved: "The accounts can't be saved."
+        case .notSaved: "The last change can't be saved."
         }
     }
 }
 
 private struct PanelRow: View {
     let account: Account
-    let appPath: String?
+    let icon: AccountIcon
     let state: String
     let isOpen: Bool
-    let isDemo: Bool
     let actions: PanelView.Actions
     @State private var isHovered = false
 
@@ -137,7 +177,7 @@ private struct PanelRow: View {
         HStack(spacing: 4) {
             Button { actions.show(account.id) } label: {
                 HStack(spacing: 10) {
-                    AccountIcon(account: account, appPath: appPath, isDemo: isDemo)
+                    icon
                     Text(account.name).lineLimit(1)
                     Spacer(minLength: 8)
                     Text(state)
@@ -152,6 +192,7 @@ private struct PanelRow: View {
 
             Menu {
                 Button("Copy account link") { actions.copyLink(account) }
+                Button("Settings") { actions.settings(account.id) }
                 Divider()
                 Button("Quit") { actions.quit(account.id) }.disabled(!isOpen)
             } label: {
@@ -170,9 +211,9 @@ private struct PanelRow: View {
 
 /// The link chooser.
 struct ChooserView: View {
-    let model: ChooserModel
+    @Bindable var model: ChooserModel
+    let directory: AccountDirectory
     let isDemo: Bool
-    var appPath: (AccountID) -> String? = { _ in nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -192,8 +233,13 @@ struct ChooserView: View {
             VStack(spacing: 2) {
                 ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
                     ChooserRow(
-                        model: model, row: row, number: index + 1, isDemo: isDemo, appPath: appPath(row.id))
+                        model: model, row: row, number: index + 1,
+                        icon: AccountIcon(row.account, in: directory, isDemo: isDemo))
                 }
+            }
+
+            if let label = model.rememberLabel {
+                Toggle(label, isOn: $model.remembers).toggleStyle(.checkbox)
             }
 
             HStack {
@@ -216,8 +262,7 @@ private struct ChooserRow: View {
     let model: ChooserModel
     let row: ChooserModel.Row
     let number: Int
-    let isDemo: Bool
-    let appPath: String?
+    let icon: AccountIcon
     @State private var isHovered = false
 
     private var isHighlighted: Bool { model.highlighted == row.id }
@@ -229,7 +274,7 @@ private struct ChooserRow: View {
                     .font(.caption.monospacedDigit())
                     .frame(width: 12)
                     .opacity(0.7)
-                AccountIcon(account: row.account, appPath: appPath, isDemo: isDemo)
+                icon
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.account.name).fontWeight(.medium).lineLimit(1)
                     if let reason = model.reason(for: row) { Text(reason).font(.caption).opacity(0.85) }

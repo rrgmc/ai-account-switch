@@ -101,6 +101,11 @@ struct LaunchOptionsTests {
         #expect(throws: LaunchOptions.Problem.missingValue("--demo-target")) {
             try options("--demo", "--demo-target", "--demo-render", "/x")
         }
+        #expect(throws: LaunchOptions.Problem.demoOptionWithoutDemo) { try options("--demo-default-app") }
+        #expect(throws: LaunchOptions.Problem.demoOptionWithoutDemo) { try options("--demo-settings", "links") }
+        #expect(throws: LaunchOptions.Problem.unknownPage("x")) { try options("--demo", "--demo-settings", "x") }
+        #expect(try options("--demo").demo?.usesRealDefaultApp == false)
+        #expect(try options("--demo", "--demo-default-app").demo?.usesRealDefaultApp == true)
         let demo = try options("--demo", "--demo-target", "/x/T.app", "--demo-choose", "work").demo
         #expect(demo?.target?.path == "/x/T.app" && demo?.choice == AccountID("work"))
     }
