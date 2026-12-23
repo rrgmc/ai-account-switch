@@ -4,7 +4,7 @@ A macOS menu bar app for people who use several Claude desktop accounts on one M
 
 This is an unofficial app. Anthropic didn't make it and doesn't endorse it.
 
-It is at an early stage: it finds your running accounts, opens them, and delivers account links such as `ai-account-switch://open/work/claude://claude.ai/new`. [Design](docs/design.md) says what is planned, and [Lessons learned](docs/lessons-learned.md) says how Claude and macOS behave.
+It is at an early stage: it finds your running accounts and opens them. It delivers account links such as `ai-account-switch://open/work/claude://claude.ai/new`. If you turn it on in the settings, it also receives plain `claude://` links, and finds the right account or asks you. [Design](docs/design.md) says what is planned, and [Lessons learned](docs/lessons-learned.md) says how Claude and macOS behave.
 
 ## Build and test
 
