@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 arguments: Array(CommandLine.arguments.dropFirst()), demoByDefault: Self.isDebugBuild,
                 realFolder: AppEnvironment.realFolder, temporaryFolder: URL.temporaryDirectory)
             let environment = try options.demo.map(AppEnvironment.demo) ?? .live()
+            for name in LaunchSettings.variablesToRemove(
+                from: ProcessInfo.processInfo.environment, catalog: environment.catalog) { unsetenv(name) }
             self.options = options
             start(environment, options)
         } catch {

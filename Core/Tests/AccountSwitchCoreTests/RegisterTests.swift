@@ -62,6 +62,13 @@ struct LaunchSettingsTests {
         #expect(other.arguments.isEmpty && other.environment.count == 2)
     }
 
+    @Test func ourOwnEnvironmentDoesNotChangeTheFolders() {
+        let names = LaunchSettings.variablesToRemove(
+            from: ["HOME": "/x", "PATH": "/bin", "CLAUDE_CONFIG_DIR": "/y", "CLAUDECODE": "1", "OTHER_CODE_FOLDER": ""],
+            catalog: catalog)
+        #expect(Set(names) == ["CLAUDE_CONFIG_DIR", "CLAUDECODE", "OTHER_CODE_FOLDER"])
+    }
+
     @Test func leavesOutDefaultFolders() {
         var value = account("home")
         value.appFolder = "/Users/you/Library/Application Support/Claude"

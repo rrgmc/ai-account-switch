@@ -23,6 +23,8 @@ public struct SupportedApp: Sendable, Hashable {
     /// Variables that also change the folders, in a way that we don't support. A process that has
     /// one can't be matched to an account.
     public var unsupportedVariables: [String] = []
+    /// The app's own variables start with this.
+    public var variablePrefix: String
     public var linkPatterns: [LinkPattern]
     public var unknownKind: LinkKind
 }
@@ -39,6 +41,7 @@ extension SupportedApp {
         defaultCodeFolder: "~/.claude",
         originalPaths: ["/Applications/Claude.app", "~/Applications/Claude.app"],
         unsupportedVariables: ["CLAUDE_USER_DATA_DIR"],
+        variablePrefix: "CLAUDE",
         linkPatterns: claudeLinks,
         unknownKind: LinkKind(name: "unknown link", purpose: "Open a Claude link", group: .unknown)
     )

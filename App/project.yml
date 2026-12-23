@@ -60,6 +60,11 @@ targets:
       path: Generated/LinkTarget-Info.plist
       properties:
         CFBundleDisplayName: Link Target
+        # Shows how macOS passes on a link, without a permission to control another app.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.rrgmc.ai-account-switch.test-link
+            CFBundleTypeRole: Editor
+            CFBundleURLSchemes: [ai-account-switch-test]
 schemes:
   AIAccountSwitch:
     build:

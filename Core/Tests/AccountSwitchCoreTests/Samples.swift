@@ -6,7 +6,7 @@ let otherApp = SupportedApp(
     id: "other", name: "Other", bundleID: "com.example.other", scheme: "other",
     appFolder: .variable("OTHER_APP_FOLDER"), codeFolder: .variable("OTHER_CODE_FOLDER"),
     defaultAppFolder: "~/Library/Application Support/Other", defaultCodeFolder: "~/.other",
-    originalPaths: ["/Applications/Other.app"],
+    originalPaths: ["/Applications/Other.app"], variablePrefix: "OTHER_",
     linkPatterns: [
         LinkPattern(host: "threads", kind: LinkKind(name: "thread", purpose: "Open a thread", group: .chats)),
     ],

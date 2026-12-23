@@ -6,7 +6,7 @@ import AppKit
 final class WindowPresenter: LinkPresenter {
     private let directory: AccountDirectory
     private let isDemo: Bool
-    /// In the demo, a test can choose the account without a key or a click.
+    /// In the demo, a test can choose the account without a person at the keyboard.
     private let automaticChoice: AccountID?
     private let messages = MessageList()
     private var chooserPanel: FloatingPanel?
@@ -37,13 +37,25 @@ final class WindowPresenter: LinkPresenter {
         panel.orderFrontRegardless()
         panel.makeKey()
         chooser.shown()
-        if let automaticChoice {
-            Task {
-                try? await Task.sleep(for: ChooserModel.quietTime + .milliseconds(400))
-                Log.write("The demo chooses. The chooser \(panel.isKeyWindow ? "has" : "doesn't have") the keyboard")
-                chooser.answer(.account(automaticChoice))
-            }
+        if let automaticChoice, let index = chooser.rows.firstIndex(where: { $0.id == automaticChoice }) {
+            Task { await Self.type(number: index + 1, in: panel) }
         }
+    }
+
+    /// Types an early Return, which the chooser must ignore, and then the number of an account.
+    private static func type(number: Int, in panel: FloatingPanel) async {
+        func press(_ characters: String, _ keyCode: UInt16) {
+            guard let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+                keyCode: keyCode)
+            else { return }
+            panel.sendEvent(event)
+        }
+        press("\r", 36)
+        try? await Task.sleep(for: ChooserModel.quietTime + .milliseconds(400))
+        Log.write("The chooser \(panel.isKeyWindow ? "has" : "doesn't have") the keyboard")
+        press("\(number)", .max)
     }
 
     private static func handle(_ event: NSEvent, _ chooser: ChooserModel) -> Bool {

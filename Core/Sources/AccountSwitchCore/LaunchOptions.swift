@@ -9,7 +9,7 @@ public struct LaunchOptions: Equatable, Sendable {
         public var target: URL?
         /// Write a PNG of each window to this folder, and quit.
         public var renderFolder: URL?
-        /// Choose this account in each chooser, because a test can't press a key.
+        /// Type the number of this account in each chooser.
         public var choice: AccountID?
     }
 

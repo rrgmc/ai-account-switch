@@ -87,7 +87,10 @@ final class SystemRuntime: AccountRuntime {
     }
 
     func permission(for process: ProcessIdentity, ask: Bool) async -> ControlPermission {
-        guard !ask || mayAskForPermission else { return .denied }
+        guard !ask || mayAskForPermission else {
+            Log.write("macOS would ask for permission here, and the demo doesn't")
+            return .denied
+        }
         let pid = process.pid
         // This call returns only when the user has answered.
         let status = await withCheckedContinuation { continuation in

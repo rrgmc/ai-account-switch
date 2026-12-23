@@ -10,6 +10,18 @@ public struct LaunchSettings: Equatable, Sendable {
         add(account.codeFolder, as: app.codeFolder, unless: catalog.defaultCodeFolder(of: app))
     }
 
+    /// The variables to remove from our own environment when we start. An app that we open inherits
+    /// it, so a `CLAUDE_CONFIG_DIR` from the shell that started us would give an account the wrong
+    /// folder.
+    public static func variablesToRemove(from environment: [String: String], catalog: AppCatalog) -> [String] {
+        environment.keys.filter { name in
+            catalog.apps.contains { app in
+                name.hasPrefix(app.variablePrefix) || app.codeFolder == .variable(name)
+                    || app.appFolder == .variable(name)
+            }
+        }
+    }
+
     private mutating func add(
         _ folder: String, as setting: SupportedApp.FolderSetting, unless defaultFolder: String
     ) {
