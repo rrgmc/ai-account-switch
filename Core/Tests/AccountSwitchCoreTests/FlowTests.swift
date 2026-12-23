@@ -30,6 +30,15 @@ final class FakeRuntime: AccountRuntime {
             environment: settings.environment.merging(["HOME": "/Users/you"]) { a, _ in a })))
     }
 
+    /// Starts an app as the Dock does.
+    @discardableResult
+    func startWithoutFolder(_ app: String, startedAt: Int64? = nil) -> ProcessIdentity {
+        nextPID += 1
+        let details = details(pid: nextPID, started: startedAt ?? Int64(nextPID), app: app)
+        running.append(ObservedProcess(app: "claude", pid: nextPID, appPath: app, details: details))
+        return details.identity
+    }
+
     func processes() -> [ObservedProcess] { running }
 
     func open(_ appPath: String, app: SupportedApp, settings: LaunchSettings) async throws(DeliveryFailure) {
@@ -57,6 +66,17 @@ final class FakeRuntime: AccountRuntime {
 
     func bringForward(_ process: ProcessIdentity) { forward.append(process.pid) }
     func quit(_ process: ProcessIdentity) { stopped.append(process.pid) }
+
+    /// Processes that ignore a request to quit.
+    var stubborn: Set<Int32> = []
+
+    func stop(_ process: ProcessIdentity) async -> Bool {
+        stopped.append(process.pid)
+        for _ in 0..<3 { await Task.yield() }
+        guard !stubborn.contains(process.pid) else { return false }
+        running.removeAll { $0.pid == process.pid }
+        return true
+    }
 }
 
 @MainActor
@@ -71,6 +91,24 @@ final class FakePresenter: LinkPresenter {
     }
     func show(message: LinkMessage) { messages.append(message) }
     func removeMessage(_ id: LinkMessage.ID) { messages.removeAll { $0.id == id } }
+}
+
+extension LinkCoordinator {
+    /// For tests that don't need the opener themselves.
+    convenience init(
+        directory: AccountDirectory, runtime: any AccountRuntime, sessions: any SessionFinding = SessionFolders(),
+        log: @escaping (String) -> Void
+    ) {
+        let opener = AccountOpener(directory: directory, runtime: runtime)
+        self.init(
+            directory: directory, runtime: runtime, opener: opener,
+            corrector: StartCorrector(directory: directory, opener: opener), sessions: sessions, log: log)
+    }
+}
+
+@MainActor
+func settle(_ rounds: Int = 200) async {
+    for _ in 0..<rounds { await Task.yield() }
 }
 
 @MainActor

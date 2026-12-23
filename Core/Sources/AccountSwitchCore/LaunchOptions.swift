@@ -16,10 +16,14 @@ public struct LaunchOptions: Equatable, Sendable {
         public var usesRealDefaultApp = false
         /// Open the settings window at the start.
         public var settingsPage: SettingsPage?
+        /// Give each closed account a copy of the target, to test starts from the Dock.
+        public var makesCopies = false
+        /// Show the first-run setup.
+        public var showsSetup = false
     }
 
     public enum SettingsPage: String, Sendable {
-        case links, accounts
+        case accounts, links, general
     }
 
     public enum Problem: Error, Equatable {
@@ -47,10 +51,10 @@ public struct LaunchOptions: Equatable, Sendable {
         let render = try value(of: "--demo-render")
         let choice = try value(of: "--demo-choose")
         let page = try value(of: "--demo-settings")
-        let usesRealDefaultApp = arguments.contains("--demo-default-app")
+        let flags = ["--demo-default-app", "--demo-copies", "--demo-setup"].filter(arguments.contains)
 
         guard arguments.contains("--demo") || (demoByDefault && !arguments.contains("--live")) else {
-            guard folder == nil, target == nil, render == nil, choice == nil, page == nil, !usesRealDefaultApp else {
+            guard folder == nil, target == nil, render == nil, choice == nil, page == nil, flags.isEmpty else {
                 throw Problem.demoOptionWithoutDemo
             }
             return
@@ -60,11 +64,12 @@ public struct LaunchOptions: Equatable, Sendable {
                 ?? temporaryFolder.appendingPathComponent("AI Account Switch Demo", isDirectory: true),
             target: target.map { URL(fileURLWithPath: $0) },
             renderFolder: render.map { URL(fileURLWithPath: $0, isDirectory: true) },
-            choice: choice.flatMap(AccountID.init), usesRealDefaultApp: usesRealDefaultApp,
+            choice: choice.flatMap(AccountID.init), usesRealDefaultApp: flags.contains("--demo-default-app"),
             settingsPage: try page.map { name in
                 guard let page = SettingsPage(rawValue: name) else { throw Problem.unknownPage(name) }
                 return page
-            })
+            },
+            makesCopies: flags.contains("--demo-copies"), showsSetup: flags.contains("--demo-setup"))
         let real = FolderKey(realFolder.path)
         guard !real.contains(FolderKey(demo.folder.path)), !FolderKey(demo.folder.path).contains(real) else {
             throw Problem.realFolder

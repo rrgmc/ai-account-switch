@@ -60,11 +60,106 @@ public final class AccountDirectory {
 
     /// The same account now, also when its ID has changed.
     func current(_ account: Account) -> Account? {
-        accounts.first { $0.app == account.app && $0.appFolder == account.appFolder }
+        accounts.first { $0.key == account.key }
     }
 
-    /// The app that the account was last opened from.
-    public func appPath(of id: AccountID) -> String? { register.appPaths[id] }
+    /// The app that opens the account: our own copy, or else the app that it was last opened from.
+    public func appPath(of id: AccountID) -> String? { ownCopy(of: id)?.path ?? register.appPaths[id] }
+
+    // MARK: Our own copies
+
+    public func ownCopy(of id: AccountID) -> OwnCopy? { settings.value.copies[id.text] }
+
+    /// Uses the original app with its default folder.
+    public func isDefault(_ account: Account) -> Bool {
+        catalog.app(id: account.app).map {
+            FolderKey(catalog.defaultAppFolder(of: $0)) == FolderKey(account.appFolder)
+        } ?? false
+    }
+
+    /// The account whose copy this process was started from, without the account's folder. Nil for
+    /// every process that we may not correct: one that we can't read, one of another tool's copy,
+    /// and one that someone started with a folder.
+    public func accountStartedWrongly(by process: ObservedProcess) -> Account? {
+        guard let app = catalog.app(id: process.app),
+              case .copyWithoutFolder(let path) = ProcessRole(
+                of: process.details, app: app, appPath: process.appPath, catalog: catalog)
+        else { return nil }
+        let place = FolderKey(path)
+        return accounts.first { account in
+            account.app == app.id && !isDefault(account)
+                && ownCopy(of: account.id).map { FolderKey($0.path) == place } == true
+        }
+    }
+
+    /// A process that was started from the account's copy without its folder.
+    public func wrongProcess(of id: AccountID) -> ProcessIdentity? {
+        copiesWithoutFolder.first { accountStartedWrongly(by: $0)?.id == id }?.details?.identity
+    }
+
+    /// False when it can't be saved. The account then doesn't change.
+    func setCopy(_ copy: OwnCopy, of id: AccountID) -> Bool {
+        change { $0.copies[id.text] = copy }
+    }
+
+    /// False when it can't be saved. The account is then not added.
+    func add(_ account: Account, color: AccountColor, copy: OwnCopy) -> Bool {
+        var new = register
+        new.add(account, appPath: copy.path)
+        return replaceRegister(with: new) {
+            $0.colors[account.id.text] = color
+            $0.copies[account.id.text] = copy
+        }
+    }
+
+    /// False when it can't be saved. The account then stays. Its folders are never touched.
+    func remove(_ id: AccountID) -> Bool {
+        var new = register
+        new.remove(id)
+        let isRemoved = replaceRegister(with: new) {
+            $0.colors[id.text] = nil
+            $0.copies[id.text] = nil
+            $0.rules.remove(id)
+        }
+        guard isRemoved else { return false }
+        browserMemory.remove(id)
+        if lastUsed == id { lastUsed = nil }
+        return true
+    }
+
+    private func replaceRegister(
+        with new: AccountRegister, _ change: (inout PrivateSettings) -> Void
+    ) -> Bool {
+        guard problem != .unreadable else { return false }
+        let old = settings.value
+        do {
+            try settings.update {
+                change(&$0)
+                $0.appPaths = Self.texts(new.appPaths)
+            }
+            do {
+                try accountsFile.write(new.accounts)
+            } catch {
+                try? settings.update { $0 = old }
+                throw error
+            }
+        } catch {
+            problem = .notSaved
+            log("The accounts can't be saved")
+            return false
+        }
+        register = new
+        saved = new
+        accounts = new.accounts
+        problem = nil
+        return true
+    }
+
+    private static func texts(_ paths: [AccountID: String]) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: paths.map { ($0.key.text, $0.value) })
+    }
+
+    public func finishSetup() { change { $0.isSetUp = true } }
 
     /// Reads the running processes again.
     public func refresh() {
@@ -135,8 +230,7 @@ public final class AccountDirectory {
 
     /// Changes nothing when the name is empty.
     public func rename(_ id: AccountID, to name: String) {
-        let words = name.split { $0.isWhitespace || $0.isNewline }
-        let name = String(words.joined(separator: " ").prefix(Self.maximumNameLength))
+        let name = Self.cleanName(name)
         guard !name.isEmpty else { return }
         register.rename(id, to: name)
         accounts = register.accounts
@@ -164,26 +258,29 @@ public final class AccountDirectory {
         change {
             $0.colors[id.text] = nil
             $0.colors[new.text] = color
+            $0.copies[new.text] = $0.copies.removeValue(forKey: id.text)
             $0.rules.changeID(from: id, to: new)
         }
         save()
     }
 
-    private func change(_ change: (inout PrivateSettings) -> Void) {
+    @discardableResult
+    private func change(_ change: (inout PrivateSettings) -> Void) -> Bool {
         do {
             try settings.update(change)
             if problem == .notSaved, register == saved { problem = nil }
+            return true
         } catch {
             if problem != .unreadable { problem = .notSaved }
             log("The settings can't be saved")
+            return false
         }
     }
 
     private func save() {
         guard problem != .unreadable, register != saved else { return }
         do {
-            let paths = Dictionary(uniqueKeysWithValues: register.appPaths.map { ($0.key.text, $0.value) })
-            try settings.update { $0.appPaths = paths }
+            try settings.update { $0.appPaths = Self.texts(register.appPaths) }
             try accountsFile.write(register.accounts)
             saved = register
             problem = nil

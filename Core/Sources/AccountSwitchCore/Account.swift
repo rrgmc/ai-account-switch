@@ -74,6 +74,14 @@ public struct Account: Hashable, Sendable, Identifiable {
         self.codeFolder = codeFolder
     }
 
+    /// Tells the account apart also when its ID has changed.
+    public struct Key: Hashable, Sendable {
+        let app: String
+        let appFolder: String
+    }
+
+    public var key: Key { Key(app: app, appFolder: appFolder) }
+
     /// The account link that opens this account.
     public var link: String { "\(AccountLink.scheme)://open/\(id)" }
 }

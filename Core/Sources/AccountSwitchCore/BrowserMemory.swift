@@ -21,4 +21,8 @@ public struct BrowserMemory: Sendable {
     mutating func changeID(from old: AccountID, to new: AccountID) {
         if account == old { account = new }
     }
+
+    mutating func remove(_ id: AccountID) {
+        if account == id { account = nil }
+    }
 }

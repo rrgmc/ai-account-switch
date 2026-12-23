@@ -38,6 +38,16 @@ public struct AccountRegister: Equatable, Sendable {
         return id
     }
 
+    mutating func add(_ account: Account, appPath: String) {
+        accounts.append(account)
+        appPaths[account.id] = appPath
+    }
+
+    mutating func remove(_ id: AccountID) {
+        accounts.removeAll { $0.id == id }
+        appPaths[id] = nil
+    }
+
     mutating func rename(_ id: AccountID, to name: String) {
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
         accounts[index].name = name
