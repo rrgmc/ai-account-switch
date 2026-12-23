@@ -1,7 +1,9 @@
 import AppKit
 
 /// Stands in for Claude in delivery tests. It reads its data folder as Claude does, and writes each
-/// link that it receives to `received-links` there, one per line.
+/// link that it receives to `received-links` there, one per line. `events` says what happened when.
+///
+/// It doesn't quit while a file called `refuses-to-quit` is there.
 @MainActor
 final class Target: NSObject, NSApplicationDelegate {
     private var window: NSWindow?
@@ -27,14 +29,27 @@ final class Target: NSObject, NSApplicationDelegate {
         window.center()
         window.makeKeyAndOrderFront(nil)
         self.window = window
+        note("shown")
     }
 
-    func applicationDidBecomeActive(_ notification: Notification) { append("active\n", to: "events") }
+    func applicationDidBecomeActive(_ notification: Notification) { note("active") }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        FileManager.default.fileExists(atPath: folder.appending(path: "refuses-to-quit").path)
+            ? .terminateCancel : .terminateNow
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { note("quit") }
 
     @objc private func receive(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let link = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue else { return }
         append(link + "\n", to: "received-links")
-        append("link\n", to: "events")
+        note("link")
+    }
+
+    /// With the time in milliseconds.
+    private func note(_ name: String) {
+        append("\(name) \(getpid()) \(Int(Date().timeIntervalSince1970 * 1000))\n", to: "events")
     }
 
     private func append(_ text: String, to name: String) {
