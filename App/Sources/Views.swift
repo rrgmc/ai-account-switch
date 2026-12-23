@@ -1,0 +1,312 @@
+import AccountSwitchCore
+import AppKit
+import SwiftUI
+
+/// The icon of the account's own app, or a letter when there is no such app.
+struct AccountIcon: View {
+    let account: Account
+    let appPath: String?
+    let isDemo: Bool
+
+    private static let colors: [Color] = [.blue, .green, .orange, .purple, .pink, .teal, .indigo, .brown]
+
+    var body: some View {
+        if !isDemo, let appPath, FileManager.default.fileExists(atPath: appPath) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: appPath))
+                .resizable()
+                .frame(width: 26, height: 26)
+        } else {
+            let color = Self.colors[account.id.text.utf8.reduce(0) { $0 + Int($1) } % Self.colors.count]
+            Text(account.name.prefix(1).uppercased())
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(color.mix(black: 0.25), in: .rect(cornerRadius: 7))
+        }
+    }
+}
+
+extension Color {
+    /// A darker color, so that white text on it is readable.
+    fileprivate func mix(black: Double) -> Color {
+        Color(nsColor: NSColor(self).blended(withFraction: black, of: .black) ?? NSColor(self))
+    }
+}
+
+struct DemoMark: View {
+    var body: some View {
+        Text("Demo")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.quaternary, in: .capsule)
+    }
+}
+
+/// The panel under the menu bar icon.
+struct PanelView: View {
+    struct Actions {
+        var show: (AccountID) -> Void = { _ in }
+        var copyLink: (Account) -> Void = { _ in }
+        var quit: (AccountID) -> Void = { _ in }
+        var quitApp: () -> Void = {}
+    }
+
+    let directory: AccountDirectory
+    let lastResult: String?
+    let isDemo: Bool
+    let actions: Actions
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Accounts").font(.headline)
+                Spacer()
+                if isDemo { DemoMark() }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 6)
+
+            if directory.accounts.isEmpty {
+                Text("Open Claude, and its account appears here.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 10)
+            }
+            ForEach(directory.accounts) { account in
+                PanelRow(
+                    account: account, appPath: directory.appPath(of: account.id), state: state(of: account),
+                    isOpen: directory.openAccounts[account.id] != nil, isDemo: isDemo, actions: actions)
+            }
+            .padding(.horizontal, 6)
+
+            Divider().padding(.vertical, 6)
+
+            VStack(alignment: .leading, spacing: 4) {
+                if let problem = directory.problem {
+                    Label(text(of: problem), systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.primary)
+                }
+                Text("Last link: \(lastResult ?? "none yet")")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14)
+
+            HStack {
+                Spacer()
+                Button("Quit AI Account Switch", action: actions.quitApp)
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
+            .padding(.bottom, 10)
+        }
+        .frame(width: 290)
+        .modifier(WindowBackground())
+    }
+
+    private func state(of account: Account) -> String {
+        if directory.front == account.id { return "In front" }
+        return directory.openAccounts[account.id] == nil ? "Closed" : "Open"
+    }
+
+    private func text(of problem: AccountDirectory.StorageProblem) -> String {
+        switch problem {
+        case .unreadable: "The saved accounts can't be read. Changes aren't saved."
+        case .notSaved: "The accounts can't be saved."
+        }
+    }
+}
+
+private struct PanelRow: View {
+    let account: Account
+    let appPath: String?
+    let state: String
+    let isOpen: Bool
+    let isDemo: Bool
+    let actions: PanelView.Actions
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button { actions.show(account.id) } label: {
+                HStack(spacing: 10) {
+                    AccountIcon(account: account, appPath: appPath, isDemo: isDemo)
+                    Text(account.name).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(state)
+                        .font(.caption)
+                        .foregroundStyle(isOpen ? .primary : .secondary)
+                }
+                .padding(.leading, 8)
+                .padding(.vertical, 5)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+
+            Menu {
+                Button("Copy account link") { actions.copyLink(account) }
+                Divider()
+                Button("Quit") { actions.quit(account.id) }.disabled(!isOpen)
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .frame(width: 26)
+            .accessibilityLabel("More for \(account.name)")
+        }
+        .background(isHovered ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
+        .onHover { isHovered = $0 }
+    }
+}
+
+/// The link chooser.
+struct ChooserView: View {
+    let model: ChooserModel
+    let isDemo: Bool
+    var appPath: (AccountID) -> String? = { _ in nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(model.title).font(.title3.weight(.semibold))
+                    Spacer()
+                    if isDemo { DemoMark() }
+                }
+                if let notice = model.notice {
+                    Label(notice, systemImage: "info.circle").font(.callout)
+                }
+                Text("Choose an account.").font(.callout).foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+
+            VStack(spacing: 2) {
+                ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
+                    ChooserRow(
+                        model: model, row: row, number: index + 1, isDemo: isDemo, appPath: appPath(row.id))
+                }
+            }
+
+            HStack {
+                if model.waiting > 0 {
+                    Text(model.waiting == 1 ? "1 more link is waiting" : "\(model.waiting) more links are waiting")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Cancel") { model.answer(.cancel) }
+            }
+        }
+        .padding(16)
+        .frame(width: 360)
+        .modifier(WindowBackground())
+    }
+}
+
+private struct ChooserRow: View {
+    let model: ChooserModel
+    let row: ChooserModel.Row
+    let number: Int
+    let isDemo: Bool
+    let appPath: String?
+    @State private var isHovered = false
+
+    private var isHighlighted: Bool { model.highlighted == row.id }
+
+    var body: some View {
+        Button { model.answer(.account(row.id)) } label: {
+            HStack(spacing: 10) {
+                Text(number < 10 ? "\(number)" : "")
+                    .font(.caption.monospacedDigit())
+                    .frame(width: 12)
+                    .opacity(0.7)
+                AccountIcon(account: row.account, appPath: appPath, isDemo: isDemo)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(row.account.name).fontWeight(.medium).lineLimit(1)
+                    if let reason = model.reason(for: row) { Text(reason).font(.caption).opacity(0.85) }
+                }
+                Spacer(minLength: 8)
+                Text(model.state(of: row)).font(.caption).opacity(0.85)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .foregroundStyle(isHighlighted ? Color(nsColor: .alternateSelectedControlTextColor) : .primary)
+            .background(background, in: .rect(cornerRadius: 8))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityAddTraits(isHighlighted ? .isSelected : [])
+    }
+
+    private var background: AnyShapeStyle {
+        if isHighlighted { return AnyShapeStyle(Color(nsColor: .selectedContentBackgroundColor)) }
+        return isHovered ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear)
+    }
+}
+
+@MainActor @Observable
+final class MessageList {
+    private(set) var items: [LinkMessage] = []
+
+    /// Replaces an earlier message about the same link.
+    func put(_ message: LinkMessage) {
+        if let index = items.firstIndex(where: { $0.id == message.id }) {
+            items[index] = message
+        } else {
+            items.append(message)
+        }
+    }
+
+    func remove(_ id: LinkMessage.ID) { items.removeAll { $0.id == id } }
+}
+
+/// The small messages in the corner of the screen.
+struct MessagesView: View {
+    let list: MessageList
+    let close: (LinkMessage.ID) -> Void
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            ForEach(list.items) { message in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: symbol(message))
+                        .foregroundStyle(message.lifetime == .untilClosed ? .orange : .secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(message.title).fontWeight(.medium)
+                        if let detail = message.detail {
+                            Text(detail).font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if message.lifetime == .untilClosed {
+                        Button { close(message.id) } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Close")
+                    }
+                }
+                .padding(12)
+                .frame(width: message.detail == nil ? 220 : 320, alignment: .leading)
+                .modifier(WindowBackground())
+            }
+        }
+    }
+
+    private func symbol(_ message: LinkMessage) -> String {
+        switch message.lifetime {
+        case .brief: "checkmark.circle"
+        case .untilReplaced: "hourglass"
+        case .untilClosed: "exclamationmark.triangle"
+        }
+    }
+}

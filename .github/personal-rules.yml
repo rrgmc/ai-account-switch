@@ -1,0 +1,4 @@
+# personal-rules: what this repository opted into.
+stage: early     # merge locally, no CI
+language: none
+features: []

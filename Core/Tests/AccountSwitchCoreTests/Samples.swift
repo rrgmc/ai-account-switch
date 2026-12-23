@@ -1,0 +1,47 @@
+import Foundation
+@testable import AccountSwitchCore
+
+/// A second app, to test what only happens with more than one.
+let otherApp = SupportedApp(
+    id: "other", name: "Other", bundleID: "com.example.other", scheme: "other",
+    appFolder: .variable("OTHER_APP_FOLDER"), codeFolder: .variable("OTHER_CODE_FOLDER"),
+    defaultAppFolder: "~/Library/Application Support/Other", defaultCodeFolder: "~/.other",
+    originalPaths: ["/Applications/Other.app"], variablePrefix: "OTHER_",
+    linkPatterns: [
+        LinkPattern(host: "threads", kind: LinkKind(name: "thread", purpose: "Open a thread", group: .chats)),
+    ],
+    unknownKind: LinkKind(name: "unknown link", purpose: "Open an Other link", group: .unknown))
+
+let catalog = AppCatalog(apps: [.claude, otherApp], home: "/Users/you")
+
+/// Looks like a sign-in code, and must never appear in a log line, a message or a file.
+let fakeCode = "FAKECODE-7f3a9b"
+
+func account(_ id: String, name: String? = nil, app: String = "claude") -> Account {
+    Account(
+        id: AccountID(id)!, name: name ?? id.capitalized, app: app,
+        appFolder: "/Users/you/Library/Application Support/\(app)-\(id)", codeFolder: "/Users/you/.\(app)-\(id)")
+}
+
+/// A folder that is deleted at the end of a test.
+final class TemporaryFolder {
+    let url: URL
+
+    init() throws {
+        url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("account-switch-tests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    }
+
+    deinit { try? FileManager.default.removeItem(at: url) }
+}
+
+func details(
+    pid: Int32 = 100, started: Int64 = 1, app: String = "/Applications/Claude.app",
+    executable: String = "Contents/MacOS/Claude", arguments: [String] = [],
+    environment: [String: String]? = ["HOME": "/Users/you"]
+) -> ProcessDetails {
+    ProcessDetails(
+        identity: ProcessIdentity(pid: pid, started: started), executable: "\(app)/\(executable)",
+        arguments: arguments, environment: environment)
+}

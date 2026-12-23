@@ -1,2 +1,37 @@
-# ai-account-switch
-ai-account-switch
+# AI Account Switch
+
+A macOS menu bar app for people who use several Claude desktop accounts on one Mac. It gives each account its own Claude app, and it sends each link to the right account.
+
+This is an unofficial app. Anthropic didn't make it and doesn't endorse it.
+
+It is at an early stage: it finds your running accounts, opens them, and delivers account links such as `ai-account-switch://open/work/claude://claude.ai/new`. [Design](docs/design.md) says what is planned, and [Lessons learned](docs/lessons-learned.md) says how Claude and macOS behave.
+
+## Build and test
+
+You need macOS 14 or later, Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+# Test the library
+swift test --package-path Core
+
+# Build the app
+xcodegen --spec App/project.yml
+xcodebuild -project App/AIAccountSwitch.xcodeproj -scheme AIAccountSwitch -derivedDataPath build build
+
+# Start it with invented accounts
+open -n -a "$PWD/build/Build/Products/Debug/AI Account Switch.app" --args --demo
+```
+
+A Debug build always uses invented accounts, unless you start it with `--live`.
+
+## Credits
+
+[MultiClaude](https://github.com/QuentinCar0n/multiclaude) and [Juggler](https://madewithlove.com/about/playground/juggler/) gave ideas for this app. It contains no code from them.
+
+## Licence
+
+[MIT](LICENSE)
+
+## Author
+
+Rangel Reale (<realerangel@gmail.com>)

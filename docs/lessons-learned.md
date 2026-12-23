@@ -35,6 +35,8 @@ open -n -a "<copy of Claude>.app" --env CLAUDE_CONFIG_DIR="$HOME/.claude-work" -
 
 - `-n` is needed. Without it, `open` brings forward whichever Claude is already running. (Code)
 - Juggler sets both folders. MultiClaude sets `CLAUDE_CONFIG_DIR` for the desktop app only when the account is in a group. An account moved from Juggler to MultiClaude would therefore use `~/.claude` in its Code tab. (Tested for Juggler; Code for MultiClaude)
+- With `CLAUDE_CONFIG_DIR` set, Claude Code keeps `.claude.json` inside that folder. Without it, the file is beside `~/.claude`. Setting the variable to the default folder therefore changes where Claude Code looks. (Code, in Claude Code 2.1.356)
+- An app opened with `NSWorkspace` gets the environment of the app that opens it, together with the variables that are passed. Remove any `CLAUDE_CONFIG_DIR` from your own environment first. (Tested)
 - Always set both, and show both in the interface. When importing an account, read the values its running process uses.
 
 ### One copy of Claude per account
@@ -51,6 +53,7 @@ Both tools give each account its own copy of `Claude.app`, so that it can have i
 
 - Every copy has the same bundle ID, `com.anthropic.claudefordesktop`. Read each process's arguments and match `--user-data-dir`. No argument means the default account.
 - Resolve symbolic links and ignore letter case when comparing folders. Juggler had a bug here, fixed in 0.4.1. (Reported)
+- `KERN_PROCARGS2` gives the arguments and environment of a process, also of one with the hardened runtime. For Apple's own programs it leaves the environment out. (Tested with small programs, not with Claude)
 - React to app launch and quit notifications instead of polling.
 - Before using a saved process ID, check that it is still running and is still Claude. macOS reuses process IDs.
 
@@ -174,7 +177,7 @@ Return accepts, Escape cancels, and the arrow keys or number keys choose. Custom
 
 Opening the link normally would send it back to our own app. Send the "open URL" Apple Event (`kInternetEventClass`, `kAEGetURL`) to the chosen process ID instead. (Code; we tested delivery only with a demo app)
 
-- macOS is expected to ask once for permission to control Claude. Explain this before the first delivery, and explain how to fix a refusal. (Not tested)
+- macOS asks for permission before one app may send this event to another. `AEDeterminePermissionToAutomateTarget` says so without asking. (Tested with a stand-in app, not with Claude) Explain this before the first delivery, and explain how to fix a refusal.
 - To bring the window forward, call `unhide()`, then `NSApp.yieldActivation(to:)`, then `activate(from:options:)`. This also switched to the right Space in the installed app, 4 times out of 4. (Tested)
 
 ## Protecting links

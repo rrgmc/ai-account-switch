@@ -1,0 +1,165 @@
+import AccountSwitchCore
+import AppKit
+
+/// Finds, opens and controls the real processes of the apps in its catalog, and no others.
+@MainActor
+final class SystemRuntime: AccountRuntime {
+    var onChange: (() -> Void)?
+
+    private let catalog: AppCatalog
+    private let readiness: any ReadinessCheck
+    private let mayAskForPermission: Bool
+    private var lastFront: NSRunningApplication?
+    /// Apps that we opened. `NSWorkspace` can list them a moment later.
+    private var opened: [NSRunningApplication] = []
+
+    init(catalog: AppCatalog, readiness: any ReadinessCheck, mayAskForPermission: Bool) {
+        self.catalog = catalog
+        self.readiness = readiness
+        self.mayAskForPermission = mayAskForPermission
+        lastFront = NSWorkspace.shared.frontmostApplication
+
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [
+            NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
+            NSWorkspace.didActivateApplicationNotification,
+        ] {
+            center.addObserver(self, selector: #selector(appChanged), name: name, object: nil)
+        }
+    }
+
+    @objc private func appChanged(_ notification: Notification) {
+        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        else { return }
+        if notification.name == NSWorkspace.didActivateApplicationNotification {
+            guard app != .current else { return }
+            let previous = lastFront
+            lastFront = app
+            if supportedApp(app) != nil || previous.flatMap(supportedApp) != nil { onChange?() }
+        } else if supportedApp(app) != nil {
+            onChange?()
+        }
+    }
+
+    private func supportedApp(_ app: NSRunningApplication) -> SupportedApp? {
+        app.bundleIdentifier.flatMap(catalog.app(bundleID:))
+    }
+
+    var frontProcess: Int32? { lastFront?.processIdentifier }
+
+    func processes() -> [ObservedProcess] {
+        opened.removeAll(where: \.isTerminated)
+        let running = NSWorkspace.shared.runningApplications
+        return (running + opened.filter { !running.contains($0) }).compactMap { app in
+            guard !app.isTerminated, let supported = supportedApp(app), let path = app.bundleURL?.path else {
+                return nil
+            }
+            let pid = app.processIdentifier
+            return ObservedProcess(
+                app: supported.id, pid: pid, appPath: path, details: ProcessDetails.read(pid: pid))
+        }
+    }
+
+    func open(_ appPath: String, app: SupportedApp, settings: LaunchSettings) async throws(DeliveryFailure) {
+        let url = URL(filePath: appPath)
+        guard catalog.apps.contains(app), Bundle(url: url)?.bundleIdentifier == app.bundleID else {
+            throw .appMissing
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        // Without this, macOS brings forward whichever copy is already running.
+        configuration.createsNewApplicationInstance = true
+        configuration.addsToRecentItems = false
+        configuration.arguments = settings.arguments
+        configuration.environment = settings.environment
+        do {
+            opened.append(try await NSWorkspace.shared.openApplication(at: url, configuration: configuration))
+        } catch {
+            Log.write("Opening an app failed: \((error as NSError).code)")
+            throw .didNotOpen
+        }
+    }
+
+    func waitUntilReady(_ process: ProcessIdentity) async throws(DeliveryFailure) {
+        guard let app = NSRunningApplication(processIdentifier: process.pid) else { throw .notRunning }
+        let start = ContinuousClock.now
+        guard await readiness.waitUntilReady(app) else { throw app.isTerminated ? .notRunning : .notReady }
+        Log.write("Ready after \(ContinuousClock.now - start)")
+    }
+
+    func permission(for process: ProcessIdentity, ask: Bool) async -> ControlPermission {
+        guard !ask || mayAskForPermission else {
+            Log.write("macOS would ask for permission here, and the demo doesn't")
+            return .denied
+        }
+        let pid = process.pid
+        // This call returns only when the user has answered.
+        let status = await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let target = NSAppleEventDescriptor(processIdentifier: pid)
+                continuation.resume(returning: AEDeterminePermissionToAutomateTarget(
+                    target.aeDesc, AEEventClass(kInternetEventClass), AEEventID(kAEGetURL), ask))
+            }
+        }
+        switch Int(status) {
+        case errAEEventNotPermitted: return .denied
+        case errAEEventWouldRequireUserConsent: return .notAsked
+        case 0: return .granted
+        default:
+            // Such as a process that has stopped. The check before sending reports that.
+            Log.write("Checking the permission gave \(status)")
+            return .granted
+        }
+    }
+
+    func send(_ link: RawLink, to process: ProcessIdentity) throws(DeliveryFailure) {
+        let event = NSAppleEventDescriptor.appleEvent(
+            withEventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL),
+            targetDescriptor: NSAppleEventDescriptor(processIdentifier: process.pid),
+            returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        event.setParam(NSAppleEventDescriptor(string: link.text), forKeyword: AEKeyword(keyDirectObject))
+        do {
+            _ = try event.sendEvent(options: [.noReply, .neverInteract], timeout: 5)
+        } catch {
+            // Keep only the number, because the error could describe the event.
+            throw .notSent((error as NSError).code)
+        }
+    }
+
+    func bringForward(_ process: ProcessIdentity) {
+        guard let app = NSRunningApplication(processIdentifier: process.pid) else { return }
+        app.unhide()
+        // Only the active app can pass the focus on. Our windows don't activate our app by themselves.
+        if !NSApp.isActive { NSApp.activate() }
+        NSApp.yieldActivation(to: app)
+        let accepted = app.activate(from: .current, options: [])
+        Log.write("Bringing the account forward was \(accepted ? "accepted" : "refused")")
+    }
+
+    func quit(_ process: ProcessIdentity) {
+        NSRunningApplication(processIdentifier: process.pid)?.terminate()
+    }
+}
+
+/// Says when an app that was just opened can receive a link. Replace this when Claude gives a better
+/// signal than a fixed wait.
+@MainActor
+protocol ReadinessCheck {
+    /// False when the app stopped, or took too long.
+    func waitUntilReady(_ app: NSRunningApplication) async -> Bool
+}
+
+/// Waits until macOS reports that the app has started, and then a fixed time.
+struct LaunchThenSettle: ReadinessCheck {
+    var settleTime: Duration
+    var limit: Duration = .seconds(30)
+
+    func waitUntilReady(_ app: NSRunningApplication) async -> Bool {
+        let end = ContinuousClock.now + limit
+        while !app.isFinishedLaunching {
+            guard !app.isTerminated, ContinuousClock.now < end else { return false }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        try? await Task.sleep(for: settleTime)
+        return !app.isTerminated
+    }
+}
