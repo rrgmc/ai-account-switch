@@ -2,7 +2,7 @@
 
 AI Account Switch is a macOS menu bar app for people who use several Claude desktop accounts on one Mac. It gives each account its own Claude app, and it sends each link to the right account.
 
-This document says what we will build. [Lessons learned](lessons-learned.md) says how Claude, Juggler and MultiClaude behave, and how sure we are of each fact. Nothing here is built yet.
+This document says what we will build. [Lessons learned](lessons-learned.md) says how Claude, Juggler and MultiClaude behave, and how sure we are of each fact. Stage 1 is built, except for its tests with a real Claude. The later stages aren't built yet.
 
 ## Decisions
 
@@ -12,6 +12,7 @@ Agreed on 23 December 2026:
 | --- | --- |
 | Name and licence | AI Account Switch, MIT |
 | Source code | Written from scratch. MultiClaude and Juggler give ideas, not code |
+| Bundle ID | `com.rrgmc.ai-account-switch`. Changing it later makes macOS ask for permissions again |
 | Our app | A single narrow menu bar icon, with no Dock icon |
 | Claude accounts | Each has its own copy of Claude, with its own icon and one Dock icon |
 | Links with an account | Our own link type carries an account ID before the real link |
@@ -44,7 +45,9 @@ Each account has:
 | App folder | `~/Library/Application Support/Claude-Work` | |
 | Code folder | `~/.claude-work` | Always set, and always shown |
 
-The default account uses the original `Claude.app`, `~/Library/Application Support/Claude` and `~/.claude`.
+The default account uses the original `Claude.app`, `~/Library/Application Support/Claude` and `~/.claude`. The original is `Claude.app` in `/Applications` or `~/Applications`.
+
+A folder that is the default one isn't passed when the account is opened, because Claude Code [keeps a file elsewhere](lessons-learned.md#two-folders-per-account) when its variable is set.
 
 ### Account IDs
 
@@ -92,6 +95,8 @@ ai-account-switch://open/work/claude://claude.ai/epitaxy/local_1a-2b
 ```
 
 Everything after the slash that follows the ID is the real link. It is passed on exactly as it came, so a program only adds a prefix and encodes nothing. Our app must therefore read the link as text, and not rebuild it from parsed parts. macOS keeps such a link unchanged when it parses it. (Tested with Foundation's `URL`; Qt isn't tested)
+
+The link must be a valid URL. Terminal's `open` passes a valid one on unchanged, but it first encodes characters that a URL can't contain, such as a space, "ç" or a second `#`. (Tested)
 
 macOS always sends these links to our app, so they work even when another tool receives the Claude links.
 
@@ -274,6 +279,14 @@ Find the accounts, write `accounts.json`, and deliver account links. Juggler can
 
 Accounts are found from the running Claude processes, and remembered with the app that they were opened from. A closed account can therefore be opened again from its existing copy.
 
+Built, and tested with invented accounts and a stand-in app:
+
+- The library, with every row of the [account links](#account-links) table.
+- The panel, the basic chooser and the messages. The default account gets the name "Default", and the others get a name from their app folder.
+- Finding and opening accounts, and receiving account links, also when a link starts our app.
+- Delivery, up to the permission. macOS asks before our app may send a link to another app, so no link has been delivered to another process yet.
+- The wait for a closed account: until macOS reports that the app has started, and then 3 seconds.
+
 Test:
 
 - [ ] A link delivered to a real Claude opens the right session. Note what macOS asks.
@@ -323,8 +336,7 @@ Test:
 
 ## Open points
 
-- **Focus:** a floating chooser that doesn't bring our other windows forward may not be allowed to pass the focus to Claude. Test this early in stage 1.
+- **Focus:** a floating chooser that doesn't bring our other windows forward may not be allowed to pass the focus to Claude. The code of stage 1 activates our app first, and then passes the focus on. This isn't tested yet.
 - **Finding a session's account:** Claude Code lists running sessions in `sessions/<pid>.json` in its code folder, with the IDs that the links use. This format isn't documented. Sessions that aren't running need another way, or a question.
 - **Juggler taking the links back:** we don't know whether it does this while both apps run.
 - **"Keep in Dock":** a button that adds an account's icon to the Dock was suggested, and isn't decided.
-- **Bundle ID:** to be chosen before stage 1. Changing it later makes macOS ask for permissions again.
