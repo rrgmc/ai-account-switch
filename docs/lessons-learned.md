@@ -1,0 +1,215 @@
+# Lessons learned: several Claude desktop accounts on one Mac
+
+These notes come from adding an account chooser to a fork of MultiClaude, using that fork beside Juggler, and reading how Claude handles its links. They are the starting point for this project: an app much like Juggler, with a better interface for routing callback links.
+
+Checked on 23 December 2026 with macOS 27.3, Claude 19.56994.1, Juggler 0.5.3 and MultiClaude 1.13.1.
+
+Each finding has a label, because Claude's internals can change in any release:
+
+- **Tested**: we saw it happen.
+- **Code**: read in Claude's shipped code or in MultiClaude's source, not tried.
+- **Reported**: stated by Juggler's or MultiClaude's authors.
+- **Idea**: a proposal for this project.
+
+## Main points
+
+1. Running several accounts is easy. Returning a link to the right account is the hard part.
+2. The account in front when a link arrives is often the wrong one. Preselect the account that was in front when the browser opened.
+3. Tell the user what a link is for, such as "Finish connecting a connector", and not only that a link arrived.
+4. Never send a link to an account the user didn't choose. It can carry a sign-in code.
+5. An account needs two folders: one for the desktop app and one for Claude Code. If you forget the second, the Code tab shows another account's sessions.
+6. We still haven't seen a real connector sign-in come back as a `claude://` link. [Test that first](#test-first).
+
+## Running one account
+
+### Two folders per account
+
+| What | How to set it | Default |
+| --- | --- | --- |
+| Desktop app: login, connectors, browser sessions | `--user-data-dir=<folder>` argument | `~/Library/Application Support/Claude` |
+| Claude Code: sessions, memory, settings | `CLAUDE_CONFIG_DIR` environment variable | `~/.claude` |
+
+```bash
+open -n -a "<copy of Claude>.app" --env CLAUDE_CONFIG_DIR="$HOME/.claude-work" --args --user-data-dir="$HOME/Library/Application Support/Claude-Work"
+```
+
+- `-n` is needed. Without it, `open` brings forward whichever Claude is already running. (Code)
+- Juggler sets both folders. MultiClaude sets `CLAUDE_CONFIG_DIR` for the desktop app only when the account is in a group. An account moved from Juggler to MultiClaude would therefore use `~/.claude` in its Code tab. (Tested for Juggler; Code for MultiClaude)
+- Always set both, and show both in the interface. When importing an account, read the values its running process uses.
+
+### One copy of Claude per account
+
+Both tools give each account its own copy of `Claude.app`, so that it can have its own Dock icon.
+
+- Make the copy with `clonefile`. On APFS it is instant and shares disk space with the original. It fails on other file systems. (Code)
+- Set the icon as a Finder custom icon. It is stored beside `Contents`, so Anthropic's signature stays valid. (Tested: `codesign --verify` passes on Juggler's copy)
+- Change nothing inside `Contents`. Even a new display name breaks the signature, and macOS then reports the app as damaged. The running app is therefore always called "Claude". (Reported)
+- macOS protects an app once it has run. Changing its icon later needs the **App Management** permission. (Tested: Juggler's log shows a refusal)
+- Sign your app with a stable Developer ID. With ad hoc signing, macOS can treat each build as a new app and ask for permissions again.
+
+### Finding the running accounts
+
+- Every copy has the same bundle ID, `com.anthropic.claudefordesktop`. Read each process's arguments and match `--user-data-dir`. No argument means the default account.
+- Resolve symbolic links and ignore letter case when comparing folders. Juggler had a bug here, fixed in 0.4.1. (Reported)
+- React to app launch and quit notifications instead of polling.
+- Before using a saved process ID, check that it is still running and is still Claude. macOS reuses process IDs.
+
+### Launches without the account's folder
+
+A copy started without its arguments opens the **default** account's data under the wrong icon. This happens in two ways:
+
+- The user clicks the copy's icon in the Dock. The Dock can't pass arguments.
+- Claude updates itself and restarts.
+
+Juggler and MultiClaude both watch for this, quit the copy and reopen it correctly. (Tested: Juggler's log shows one such repair.) The repair works only while the tool is running, so Juggler's authors advise against starting accounts from the Dock.
+
+**Idea:** offer a small launcher app for the Dock that starts the account with the right folders, even when our app isn't running. MultiClaude does this. While the account is open, the Dock then shows the running copy as a second icon.
+
+### Shared log
+
+All accounts write to the same files in `~/Library/Logs/Claude`, so a log line doesn't say which account wrote it. (Tested)
+
+Claude also reads a `CLAUDE_USER_DATA_DIR` environment variable. It sets the data folder and moves the logs into it. (Code) It could give each account its own log, but it isn't tried. An account started this way has no `--user-data-dir` argument, so other tools would take it for the default account.
+
+## How links come back to Claude
+
+### One app receives every link
+
+macOS sends every `claude://` link to one default app. To route links, our app must be that app.
+
+- **Claude takes the links back when it starts.** Take them again a few seconds after each Claude launch. MultiClaude waits about 6 seconds. (Reported)
+- **Other tools compete.** Only one of Juggler, MultiClaude and this app can receive links. Show which app has them now, and warn when it isn't ours.
+- **Give the links back to the previous app.** MultiClaude always gives them to Claude, even when Juggler had them before. Save the previous app and restore it when routing is turned off or the app quits. (Tested)
+- **A link can start our app.** If our app is closed or has crashed while it is the default, macOS opens it to deliver the link. Handle a link that arrives during launch.
+
+### Being the default app changes account sign-in
+
+Claude checks whether it is the default app for `claude://`. When it isn't, it signs in through a macOS sheet attached to its own window, so the sign-in returns to the right account by itself. (Tested: the log says `Not the claude:// handler; keeping ASWebAuth`)
+
+Sign-in links can still arrive. Claude switches to the browser if the sheet fails or gives no answer for 60 seconds. Some of these choices also depend on settings that Anthropic can change remotely. (Code)
+
+If such a link goes to the wrong account:
+
+- **Google sign-in:** Claude ignores a code that doesn't answer a sign-in it started. The sign-in fails, but nothing else changes. (Code)
+- **Email sign-in link:** we saw no such check in the part we read. Assume that it could sign the wrong account in.
+
+### Connector sign-in
+
+Claude accepts connector callbacks at `claude://claude.ai/mcp-auth-callback/…`. (Code)
+
+- For callbacks under `/mcp-auth-callback/sdk`, Claude compares the link's `state` value with the sign-in it is waiting for. With no match, it doesn't use the link for that sign-in. A link sent to the wrong account should therefore fail to connect.
+- Claude passes other connector callbacks to its web page. We don't know what happens there when the account is wrong.
+- Claude's code also handles `https://` links passed on by macOS. This version doesn't declare the web domains that would need, so it shouldn't receive any. If that changes, those links would bypass our app.
+
+### Kinds of link
+
+The host and first part of the path say what a link is for. They contain no secret. (Code)
+
+| Link starts with | Purpose | Suggested wording |
+| --- | --- | --- |
+| `claude://claude.ai/mcp-auth-callback` | Connector sign-in | Finish connecting a connector |
+| `claude://login/google-auth`, `claude://claude.ai/magic-link`, `claude://claude.ai/sso-callback` | Account sign-in | Finish signing in |
+| `claude://claude.ai/chat`, `claude://claude.ai/project` | Open a chat or project | Open a chat, Open a project |
+| `claude://claude.ai/new` | New chat | Start a new chat |
+| `claude://code`, `claude://resume` | Claude Code session | Open a Claude Code session |
+| `claude://cowork` | Cowork task or shared artifact | Open in Cowork |
+| Anything else | Unknown | Open a Claude link |
+
+Juggler also routes `codex://` links for the ChatGPT app. Keep the scheme and the link kinds in a table, so that another app can be added later.
+
+## Designing the link chooser
+
+Juggler already asks which account a link belongs to. (Reported) These points are where this project can do better.
+
+### Preselect the account that started it
+
+MultiClaude preselects the account in front, or the one used last. That is wrong in the case that matters most:
+
+1. The user starts connecting Gmail in account A. The browser opens.
+2. The user looks at account B while waiting.
+3. The user finishes in the browser. The link arrives, and B is preselected.
+
+**Idea:** record which Claude was in front each time a browser comes forward. When a sign-in link arrives, preselect that account and say why: "Work was open when your browser came forward". This is only a guess, so still ask.
+
+The default browser may be a picker app that opens another browser. Recognize browsers by whether they can open `https` links, not only by the default setting.
+
+**Idea:** for a Claude Code session link, look for the session in each account's Claude Code folder. If exactly one account has it, preselect that account.
+
+### What to show
+
+- What the link is for, in the wording from the table above.
+- Each account's name, color and icon, and whether it is open.
+- The preselected account and the reason for it.
+- Closed accounts too, in a second group. MultiClaude lists only the open ones when any is open, so a link for a closed account can't be delivered.
+
+Return accepts, Escape cancels, and the arrow keys or number keys choose. Custom radio buttons in AppKit didn't respond to arrow keys until we added that. (Tested)
+
+### When not to ask
+
+- Only one account exists: use it.
+- One account is open and others are closed: MultiClaude delivers without asking. For sign-in links, asking is safer.
+- **Idea:** let the user save a rule per kind of link, such as "Always open chats in Work". Don't offer this for sign-in links, because the right account changes each time.
+
+### After the choice
+
+- **Cancel drops the link.** Never fall back to another account.
+- **Closed account:** open it, wait until it is ready, then deliver. MultiClaude's fork checks every half second for up to 30 seconds, then waits 3 more. We never tried this with a real account.
+- **Failed delivery:** say so and name the account. Don't try another one.
+- **Confirm success** briefly, such as "Sent to Work", and bring that window forward. macOS reports only that the link was sent, not that Claude accepted it.
+
+### Several links at once
+
+- Show one chooser at a time and keep the other links waiting.
+- Ignore an exact copy of a link that is already waiting.
+- A modal dialog still lets new links in, so protect against opening a second chooser. (Tested)
+- A modal dialog started from a block on the main dispatch queue holds up every other block on that queue until it closes. Use timers in the `.common` run loop mode, or avoid modal dialogs. (Tested)
+
+## Delivering a link to one account
+
+Opening the link normally would send it back to our own app. Send the "open URL" Apple Event (`kInternetEventClass`, `kAEGetURL`) to the chosen process ID instead. (Code; we tested delivery only with a demo app)
+
+- macOS is expected to ask once for permission to control Claude. Explain this before the first delivery, and explain how to fix a refusal. (Not tested)
+- To bring the window forward, call `unhide()`, then `NSApp.yieldActivation(to:)`, then `activate(from:options:)`. This also switched to the right Space in the installed app, 4 times out of 4. (Tested)
+
+## Protecting links
+
+- Never log, show or save a full link. Keep only the scheme, the host and the first part of the path. Replace the rest with `…`. This includes the part after `#`, where email sign-in links carry their code. (Code)
+- Keep waiting links in memory only, and drop them when they are used, cancelled or the app quits.
+- Leave links out of crash reports, notifications and the clipboard.
+- Test with invented links that contain a recognizable fake code, then search the log for that code.
+
+## Interface lessons
+
+- **Every click needs a visible result.** In MultiClaude, clicking an open account left the menu open. If that account was already in front, the click seemed to do nothing. Close the menu after every click. The fork does this now, but we didn't retest it with a real click.
+- **Show which account is active**, even while the pointer is over its row. MultiClaude replaces that label with a quit button.
+- **Keep quit away from the main click.** A quit button that appears under the pointer is easy to press by mistake.
+- **Explain dependent settings.** If one setting needs another, dim it and say what it needs.
+- **Leave out unrelated features.** MultiClaude also manages keep-awake, scrolling and usage. This project doesn't need them.
+
+## Code structure and tests
+
+- Put the routing decision in a function without side effects. Its input is the kind of link, the accounts, which are open and which one started it. Its output is send, open then send, ask, or drop. We tested every case this way without starting Claude.
+- Keep the waiting list separate from the window that asks.
+- Add a demo mode with invented accounts, for screenshots and interface tests.
+- Test with windows on different Spaces. A test on one Space misses problems.
+- Use our own bundle ID, URL scheme and data folder, so the app can be installed beside Juggler.
+
+**Suggestion:** build it in Swift with AppKit and SwiftUI. Most of the hard parts are macOS features: Apple Events, app activation, default apps and custom icons. Juggler shows that Tauri (Rust with a web interface) also works.
+
+## Test first
+
+These answers affect the design, so get them before building much.
+
+1. **Do connector sign-ins arrive as `claude://` links while another app receives them?** Build a small app that becomes the default, logs only the redacted link, and passes it on. Then connect a connector in one account.
+2. **What happens when a connector link goes to the wrong account?** Does it fail with a message, fail silently, or connect to the wrong account?
+3. **Does an Apple Event delivered to a real Claude finish the sign-in?** Note any permission request from macOS.
+4. **How long after opening is an account ready for a link?** Look for a better signal than a fixed wait.
+5. **Does "the account in front when the browser opened" pick the right account?** Record it during normal use for a few days.
+6. **Does `CLAUDE_USER_DATA_DIR` work in place of `--user-data-dir`?** It would give each account its own log.
+
+## Sources
+
+- [Juggler](https://madewithlove.com/about/playground/juggler/), by madewithlove. The app states an MIT licence. On the date above, the GitHub repository it links to wasn't public.
+- [MultiClaude](https://github.com/QuentinCar0n/multiclaude), by Soma Labs, Apache 2.0. If code is copied from it, keep its licence and `NOTICE`, and mark changed files.
+- Our MultiClaude fork, branch `link-chooser`, which isn't published. It holds the tested decision function, waiting list and chooser.
+- Claude's own code and logs, read on the date above.
