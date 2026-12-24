@@ -284,7 +284,7 @@ Antigravity is left out. Its sign-in may be shared by all copies of the app, and
 - **System:** macOS 14 or later, because of the call that brings another app forward.
 - **Structure:** a library holds the link parser, the kinds of link, the decision and the waiting list. It doesn't depend on AppKit, and it has unit tests. The app holds the rest.
 - **No modal dialogs** for links, because they hold up other work.
-- **Distribution:** signed with a Developer ID and notarized, outside the Mac App Store. The store's sandbox would stop us from controlling Claude and reading its arguments. A version tag starts the release workflow, which builds a disk image for Apple silicon and Intel and publishes it on GitHub. Tested with the prerelease 0.1.0-rc.2: Gatekeeper accepts the disk image and the app. The update feed on GitHub isn't tested yet, because a prerelease has none.
+- **Distribution:** signed with a Developer ID and notarized, outside the Mac App Store. The store's sandbox would stop us from controlling Claude and reading its arguments. A version tag starts the release workflow, which builds a disk image for Apple silicon and Intel and publishes it on GitHub. Tested with 0.1.0-rc.2 and 0.2.0: Gatekeeper accepts the disk image and the app.
 - **Updates:** [Sparkle](https://sparkle-project.org), from the [update feed](#update-feed) of the latest release.
 - **Demo mode:** invented accounts, for screenshots and interface tests.
 
@@ -379,7 +379,7 @@ Built, and tested with invented accounts, a stand-in app and small signed apps:
 
 The login item and the App Management permission aren't tested yet.
 
-An update with Sparkle is tested between two ad hoc builds in demo mode, with a throwaway key and a feed on the same Mac. The app installed the update, quit and started again. It refused a changed feed and a changed disk image. The menu bar notice opened Sparkle's window and went away after the window closed, tested without real clicks. An update between two real releases isn't tested yet.
+An update with Sparkle is tested between two ad hoc builds in demo mode, with a throwaway key and a feed on the same Mac. The app installed the update, quit and started again. It refused a changed feed and a changed disk image. The menu bar notice opened Sparkle's window and went away after the window closed, tested without real clicks. An installed copy of 0.1.0-rc.2 also updated itself to 0.2.0 from the feed on GitHub.
 
 Test:
 
