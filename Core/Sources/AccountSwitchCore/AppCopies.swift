@@ -23,7 +23,7 @@ public final class AppCopies: CopyStore {
             try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
         }
     ) {
-        folder = catalog.home + "/" + Self.folderName
+        folder = catalog.copiesFolder
         self.catalog = catalog
         self.setIcon = setIcon
         self.trash = trash
@@ -31,12 +31,7 @@ public final class AppCopies: CopyStore {
 
     // MARK: Questions
 
-    public func isOurs(_ path: String) -> Bool {
-        let url = URL(fileURLWithPath: path).standardizedFileURL
-        // The last part isn't resolved, so a link in our folder to an app elsewhere isn't ours.
-        return url.pathExtension == "app" && !url.lastPathComponent.hasPrefix(".")
-            && FolderKey(url.deletingLastPathComponent().path) == FolderKey(folder) && !Self.isLink(url.path)
-    }
+    public func isOurs(_ path: String) -> Bool { catalog.isOwnCopy(path) }
 
     public func exists(_ path: String) -> Bool { AppInfo(path) != nil }
     public func hasIcon(_ path: String) -> Bool { FileManager.default.fileExists(atPath: path + "/Icon\r") }
@@ -177,11 +172,6 @@ public final class AppCopies: CopyStore {
         return lstat(path, &info) == 0
     }
 
-    private nonisolated static func isLink(_ path: String) -> Bool {
-        var info = stat()
-        return lstat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFLNK
-    }
-
     private nonisolated static func problem(_ error: any Error) -> CopyProblem {
         var next: NSError? = error as NSError
         while let current = next {
@@ -214,6 +204,20 @@ public final class AppCopies: CopyStore {
         for character in plain where result.utf8.count + character.utf8.count <= 120 { result.append(character) }
         let trimmed = result.trimmingCharacters(in: .whitespaces)
         return trimmed.isEmpty ? "Account" : trimmed
+    }
+}
+
+extension AppCatalog {
+    var copiesFolder: String { home + "/" + AppCopies.folderName }
+
+    /// Whether the path is an app in our own folder of copies. A copy of another tool is somewhere else.
+    func isOwnCopy(_ path: String) -> Bool {
+        let url = URL(fileURLWithPath: path).standardizedFileURL
+        // The last part isn't resolved, so a link in our folder to an app elsewhere isn't ours.
+        var info = stat()
+        let isLink = lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFLNK
+        return url.pathExtension == "app" && !url.lastPathComponent.hasPrefix(".") && !isLink
+            && FolderKey(url.deletingLastPathComponent().path) == FolderKey(copiesFolder)
     }
 }
 

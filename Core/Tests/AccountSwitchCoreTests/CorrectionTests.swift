@@ -47,6 +47,16 @@ struct CorrectionTests {
         #expect(all.presenter.messages.isEmpty)
     }
 
+    @Test func editedSettingsCannotMakeAnotherCopyOurs() async throws {
+        try all.directory.settings.update {
+            $0.copies["client"] = OwnCopy(path: ManagedAccounts.toolCopy, icon: nil)
+        }
+        all.runtime.startWithoutFolder(ManagedAccounts.toolCopy)
+        all.change()
+        await settle()
+        #expect(all.runtime.stopped.isEmpty)
+    }
+
     @Test func stopsAfterTwoCorrectionsInAMinute() async {
         for _ in 0..<2 {
             all.runtime.running = []

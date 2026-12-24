@@ -85,6 +85,8 @@ public final class AccountDirectory {
               case .copyWithoutFolder(let path) = ProcessRole(
                 of: process.details, app: app, appPath: process.appPath, catalog: catalog)
         else { return nil }
+        // The settings file can name any path, so the place decides.
+        guard catalog.isOwnCopy(path) else { return nil }
         let place = FolderKey(path)
         return accounts.first { account in
             account.app == app.id && !isDefault(account)

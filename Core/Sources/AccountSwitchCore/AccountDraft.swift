@@ -162,7 +162,7 @@ extension AccountDirectory {
             let defaults = [catalog.defaultAppFolder(of: app), catalog.defaultCodeFolder(of: app)]
             if defaults.contains(where: { FolderKey($0).overlaps(key) }) { return .usedByOriginal(app: app.name) }
         }
-        let own = [settings.folder, catalog.home + "/" + AppCopies.folderName]
+        let own = [settings.folder, catalog.copiesFolder]
         if own.contains(where: { FolderKey($0).overlaps(key) }) { return .reserved }
         var isFolder: ObjCBool = false
         if FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), !isFolder.boolValue { return .notAFolder }
