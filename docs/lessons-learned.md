@@ -183,7 +183,7 @@ Return accepts, Escape cancels, and the arrow keys or number keys choose. Custom
 ### After the choice
 
 - **Cancel drops the link.** Never fall back to another account.
-- **Closed account:** open it, wait until it is ready, then deliver. MultiClaude's fork checks every half second for up to 30 seconds, then waits 3 more. We never tried this with a real account.
+- **Closed account:** open it, wait until it is ready, then deliver. MultiClaude's fork checks every half second for up to 30 seconds, then waits 3 more. We wait until macOS reports that the app has started, and then 3 seconds. With a real account, that took 3.4 seconds, and the link opened a new chat. (Tested once)
 - **Failed delivery:** say so and name the account. Don't try another one.
 - **Confirm success** briefly, such as "Sent to Work", and bring that window forward. macOS reports only that the link was sent, not that Claude accepted it.
 
