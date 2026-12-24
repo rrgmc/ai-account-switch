@@ -327,6 +327,7 @@ Test:
 - [x] A connector sign-in that was started outside a session, such as in Claude's settings. Note the kind of link, and whether we ask. It came back as a "new chat" link. We asked, the right account was preselected, and the connector was connected.
 - [ ] A connector link sent to the wrong account. Use a connector that is easy to disconnect.
 - [ ] The account preselected for sign-ins is the right one. Record this for a few days of normal use.
+- [x] A link that isn't a sign-in also preselects the account that was in front before the browser. Tested with a "new chat" link: Default was in front, then Chrome, then Personal. Default was preselected.
 - [x] The links return to the previous app when our app quits. They went back to Juggler, and our app took them again at its next start.
 - [x] The chooser appears without bringing the settings window forward, and the focus then moves to Claude. Tested with the settings window open and another account in front. Claude accepted typing without a click.
 
