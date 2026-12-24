@@ -1,4 +1,4 @@
-# <img src="icon/ai-account-switch-256.png" width="48" height="48" align="center" alt=""> AI Account Switch
+# <img src="icon/ai-account-switch-256.png" width="40" height="40" align="top" alt=""> AI Account Switch
 
 [Website](https://rrgmc.github.io/ai-account-switch/) · [Download](https://github.com/rrgmc/ai-account-switch/releases/latest)
 
