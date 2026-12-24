@@ -277,11 +277,14 @@ struct WindowRenderer {
         }
         let sample = try Sample("accounts", catalog: catalog), client = sample.directory.accounts[2].id
         let work = sample.directory.accounts[1].id
+        let blocked = try Sample("accounts-default-blocked", catalog: catalog)
+        blocked.directory.changeID(of: blocked.directory.accounts[0].id, to: "default")
         var views = [
             ("accounts-default", page(sample)), ("accounts-own-copy", page(sample, 1)),
             ("accounts-other-tool", page(sample, 2)), ("accounts-change-id", page(sample, 1, newID: "office")),
             ("accounts-invalid-id", page(sample, 1, newID: "My Office")),
             ("accounts-taken-id", page(sample, 1, newID: "client")),
+            ("accounts-reserved-id", page(sample, 1, newID: "default")), ("accounts-default-blocked", page(blocked, 1)),
             ("accounts-empty", page(try Sample("accounts-empty", catalog: catalog, empty: true))),
             ("accounts-remove-open", page(sample, 1, removes: true)),
             ("accounts-remove-other-tool", page(sample, 2, removes: true)),

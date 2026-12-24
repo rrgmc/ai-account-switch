@@ -26,7 +26,7 @@ For example, [High Raven](https://github.com/rrgmc/highraven) shows your Claude 
 ai-account-switch://open/work/{link}
 ```
 
-Here `work` is the account's ID in AI Account Switch.
+Here `work` is the account's ID in AI Account Switch. Links with `default` go to your default account, whatever its ID is. That is the account of the original app, until you choose "Make default" for another account in the settings. Claude and ChatGPT each have a default account, and the link decides which one is meant.
 
 ## Build and test
 

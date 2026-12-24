@@ -10,6 +10,8 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
     /// The colors that the user picked, by account ID.
     public var colors: [String: AccountColor] = [:]
     public var rules = LinkRules()
+    /// The IDs of the accounts that the user marked as default, by app.
+    public var defaultAccounts: [String: String] = [:]
     /// Who receives the links of each app, by the app's ID.
     public var links: [String: LinkReceiving] = [:]
     /// The copies that we made, by account ID.
@@ -24,11 +26,12 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
         case appPaths = "app_paths"
         case colors, rules, copies, updates
         case links = "received_links"
+        case defaultAccounts = "default_accounts"
         case isSetUp = "set_up"
     }
 
     private enum OldKeys: String, CodingKey {
-        /// Up to 0.3.0, only the links of Claude.
+        /// Up to 0.4.0, only the links of Claude.
         case claudeLinks = "links"
     }
 
@@ -45,6 +48,7 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
         let colorNames = try? values.decodeIfPresent([String: String].self, forKey: .colors)
         colors = (colorNames ?? [:]).compactMapValues(AccountColor.init)
         rules = (try? values.decodeIfPresent(LinkRules.self, forKey: .rules)) ?? LinkRules()
+        defaultAccounts = (try? values.decodeIfPresent([String: String].self, forKey: .defaultAccounts)) ?? [:]
         let receiving = try? values.decodeIfPresent([String: Readable<LinkReceiving>].self, forKey: .links)
         links = (receiving ?? [:]).compactMapValues(\.value)
         if !values.contains(.links), let old = try? decoder.container(keyedBy: OldKeys.self),

@@ -337,6 +337,13 @@ struct DraftTests {
         #expect(draft.problem(.appFolder) == .notAFolder)
     }
 
+    @Test func newAccountCannotHaveTheIDDefault() {
+        let draft = all.draft("Default")
+        #expect(draft[.id] == "default-2" && draft.problem(.id) == nil)
+        draft[.id] = "default"
+        #expect(draft.problem(.id) == .idReserved && !draft.isValid)
+    }
+
     @Test func existingFoldersAreNotSuggested() throws {
         let home = try TemporaryFolder()
         let taken = home.url.appending(path: "Library/Application Support/Claude-Studio")

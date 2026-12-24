@@ -6,6 +6,8 @@ public enum DraftProblem: Equatable, Sendable {
     case nameMissing
     case idInvalid
     case idTaken
+    /// "default" belongs to the default account, and a new account isn't that one.
+    case idReserved
     case notAPath
     case notAFolder
     /// An account uses this folder, or one inside or around it.
@@ -72,7 +74,8 @@ public final class AccountDraft {
     private func suggest() {
         let hasName = !AccountDirectory.cleanName(name).isEmpty
         if !edited.contains(.id) {
-            id = hasName ? AccountID(name: name, app: app, accounts: directory.accounts).text : ""
+            id = hasName
+                ? AccountID(name: name, app: app, accounts: directory.accounts, reservesDefault: true).text : ""
         }
         let folders = hasName ? suggestedFolders : ("", "")
         if !edited.contains(.appFolder) { appFolder = folders.0 }
@@ -109,7 +112,8 @@ public final class AccountDraft {
             return AccountDirectory.cleanName(name).isEmpty ? .nameMissing : nil
         case .id:
             guard let id = AccountID(id) else { return .idInvalid }
-            return directory.account(id) == nil ? nil : .idTaken
+            if directory.account(id) != nil { return .idTaken }
+            return id == .default ? .idReserved : nil
         case .appFolder:
             return directory.problem(withFolder: appFolder)
         case .codeFolder:

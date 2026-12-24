@@ -92,18 +92,21 @@ public struct DecisionContext: Sendable {
     public var accounts: [Account]
     public var open: Set<AccountID>
     public var rules: LinkRules
+    /// The accounts that the user marked as default, by app.
+    public var defaultAccounts: [String: AccountID]
     public var clues: LinkClues
     /// The link's app has a running process whose account we can't tell.
     public var hasUnknownAccount: Bool
 
     public init(
         catalog: AppCatalog, accounts: [Account], open: Set<AccountID>, rules: LinkRules = LinkRules(),
-        clues: LinkClues = LinkClues(), hasUnknownAccount: Bool = false
+        defaultAccounts: [String: AccountID] = [:], clues: LinkClues = LinkClues(), hasUnknownAccount: Bool = false
     ) {
         self.catalog = catalog
         self.accounts = accounts
         self.open = open
         self.rules = rules
+        self.defaultAccounts = defaultAccounts
         self.clues = clues
         self.hasUnknownAccount = hasUnknownAccount
     }
@@ -126,7 +129,11 @@ extension Decision {
     public static func decide(_ link: AccountLink, in context: DecisionContext) -> Decision {
         let catalog = context.catalog
         let usable = context.accounts.filter { catalog.app(id: $0.app) != nil }
-        let named = link.accountID.flatMap { id in usable.first { $0.id == id } }
+        let named = link.accountID.flatMap { id in
+            catalog.account(
+                named: id, in: usable, marked: context.defaultAccounts,
+                for: link.realLink.flatMap(catalog.app(for:)))
+        }
 
         guard let realLink = link.realLink else {
             if let named { return .show(named.id) }

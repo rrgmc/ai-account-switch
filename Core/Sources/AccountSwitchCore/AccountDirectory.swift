@@ -79,11 +79,32 @@ public final class AccountDirectory {
     public func ownCopy(of id: AccountID) -> OwnCopy? { settings.value.copies[id.text] }
 
     /// Uses the original app with its default folder.
-    public func isDefault(_ account: Account) -> Bool {
-        catalog.app(id: account.app).map {
-            FolderKey(catalog.defaultAppFolder(of: $0)) == FolderKey(account.appFolder)
-        } ?? false
+    public func usesOriginalApp(_ account: Account) -> Bool { catalog.usesOriginalApp(account) }
+
+    // MARK: The default account
+
+    var markedDefaults: [String: AccountID] { settings.value.defaultAccounts.compactMapValues { AccountID($0) } }
+
+    private func defaultAccount(of app: String) -> Account? {
+        catalog.app(id: app).flatMap { catalog.defaultAccount(of: $0, in: accounts, marked: markedDefaults) }
     }
+
+    /// Account links with "default" go to this account.
+    public func isDefaultForLinks(_ account: Account) -> Bool { defaultAccount(of: account.app)?.id == account.id }
+
+    /// The other account that has the ID "default" itself. While it does, no account can be marked,
+    /// because its own links would go elsewhere.
+    public func accountBlockingDefault(_ account: Account) -> Account? {
+        accounts.first { $0.app == account.app && $0.id == .default && $0.id != account.id }
+    }
+
+    /// Sends account links with "default" to this account.
+    public func makeDefault(_ id: AccountID) {
+        guard let account = account(id), accountBlockingDefault(account) == nil else { return }
+        change { $0.defaultAccounts[account.app] = id.text }
+    }
+
+    // MARK: Wrong starts
 
     /// The account whose copy this process was started from, without the account's folder. Nil for
     /// every process that we may not correct: one that we can't read, one of another tool's copy,
@@ -97,7 +118,7 @@ public final class AccountDirectory {
         guard catalog.isOwnCopy(path) else { return nil }
         let place = FolderKey(path)
         return accounts.first { account in
-            account.app == app.id && !isDefault(account)
+            account.app == app.id && !usesOriginalApp(account)
                 && ownCopy(of: account.id).map { FolderKey($0.path) == place } == true
         }
     }
@@ -130,6 +151,7 @@ public final class AccountDirectory {
             $0.colors[id.text] = nil
             $0.copies[id.text] = nil
             $0.rules.remove(id)
+            $0.defaultAccounts = $0.defaultAccounts.filter { $0.value != id.text }
         }
         guard isRemoved else { return false }
         for app in browserMemory.keys { browserMemory[app]?.remove(id) }
@@ -181,7 +203,9 @@ public final class AccountDirectory {
             switch ProcessRole(of: process.details, app: app, appPath: process.appPath, catalog: catalog) {
             case .account(let found):
                 guard let identity = process.details?.identity else { continue }
-                guard let id = register.record(found, app: app) else {
+                let hasDefault = catalog.defaultAccount(of: app, in: register.accounts, marked: markedDefaults) != nil
+                let canBeDefault = !hasDefault && catalog.canHaveIDDefault(app)
+                guard let id = register.record(found, app: app, canHaveIDDefault: canBeDefault) else {
                     unknown.insert(app.id)
                     continue
                 }
@@ -227,6 +251,8 @@ public final class AccountDirectory {
     public enum IDProblem: Equatable, Sendable {
         case invalid
         case taken
+        /// "default" belongs to the default account of the first app.
+        case reserved
     }
 
     public static let maximumNameLength = 40
@@ -255,12 +281,17 @@ public final class AccountDirectory {
     /// Nil when the account can get this ID.
     public func problem(withID text: String, for id: AccountID) -> IDProblem? {
         guard let new = AccountID(text) else { return .invalid }
-        return new != id && account(new) != nil ? .taken : nil
+        guard new != id else { return nil }
+        if account(new) != nil { return .taken }
+        guard new == .default, let account = account(id) else { return nil }
+        let canHaveIt = isDefaultForLinks(account) && catalog.app(id: account.app).map(catalog.canHaveIDDefault) == true
+        return canHaveIt ? nil : .reserved
     }
 
-    /// Links with the old ID stop working. Rules and colors follow the account.
+    /// Links with the old ID stop working. Rules, colors and the default mark follow the account, and an
+    /// account with the ID "default" stays the default one.
     public func changeID(of id: AccountID, to text: String) {
-        guard account(id) != nil, problem(withID: text, for: id) == nil, let new = AccountID(text), new != id
+        guard let app = account(id)?.app, problem(withID: text, for: id) == nil, let new = AccountID(text), new != id
         else { return }
         // The color depends on the ID until the user picks one, and it must not change here.
         let color = color(of: id)
@@ -275,6 +306,8 @@ public final class AccountDirectory {
             $0.colors[new.text] = color
             $0.copies[new.text] = $0.copies.removeValue(forKey: id.text)
             $0.rules.changeID(from: id, to: new)
+            $0.defaultAccounts = $0.defaultAccounts.mapValues { $0 == id.text ? new.text : $0 }
+            if id == .default { $0.defaultAccounts[app] = new.text }
         }
         save()
     }

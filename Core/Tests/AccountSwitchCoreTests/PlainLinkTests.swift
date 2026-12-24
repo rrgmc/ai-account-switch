@@ -348,6 +348,47 @@ struct AccountEditingTests {
         #expect(directory.accounts.map(\.id) == [home, work])
     }
 
+    @Test func onlyTheDefaultAccountCanHaveTheIDDefault() throws {
+        try AccountsFile(folder: temporary.url).write([account("home"), originalAccount("default")])
+        let directory = reloaded()
+        #expect(directory.problem(withID: "default", for: home) == .taken)
+        directory.changeID(of: .default, to: "work")
+        #expect(directory.account(work).map(directory.isDefaultForLinks) == true)
+        #expect(directory.account(home).map(directory.isDefaultForLinks) == false)
+        #expect(directory.problem(withID: "default", for: home) == .reserved)
+        directory.changeID(of: home, to: "default")
+        #expect(directory.account(home) != nil)
+        directory.changeID(of: work, to: "default")
+        #expect(directory.account(.default)?.name == "Default")
+    }
+
+    @Test func markFollowsTheAccount() throws {
+        directory.makeDefault(work)
+        #expect(directory.account(work).map(directory.isDefaultForLinks) == true)
+        directory.changeID(of: work, to: "office")
+        let office = try #require(AccountID("office"))
+        let next = reloaded()
+        #expect(next.account(office).map(next.isDefaultForLinks) == true)
+        directory.makeDefault(home)
+        #expect(directory.account(home).map(directory.isDefaultForLinks) == true)
+        #expect(directory.account(office).map(directory.isDefaultForLinks) == false)
+        #expect(directory.remove(home))
+        #expect(directory.settings.value.defaultAccounts.isEmpty)
+    }
+
+    @Test func noAccountIsMarkedWhileAnotherHasTheIDDefault() throws {
+        try AccountsFile(folder: temporary.url).write([account("home"), account("default")])
+        let directory = reloaded(), waiting = try #require(directory.account(home))
+        #expect(directory.accountBlockingDefault(waiting)?.id == .default)
+        directory.makeDefault(home)
+        #expect(directory.settings.value.defaultAccounts.isEmpty)
+        // The account stays the default one when it gets another ID, until the user marks another.
+        directory.changeID(of: .default, to: "work")
+        #expect(directory.account(work).map(directory.isDefaultForLinks) == true)
+        directory.makeDefault(home)
+        #expect(directory.isDefaultForLinks(waiting))
+    }
+
     @Test func colorIsSavedPrivately() throws {
         directory.setColor(.pink, of: work)
         #expect(reloaded().color(of: work) == .pink)

@@ -238,6 +238,40 @@ struct TwoAppsTests {
         #expect(directory.openAccounts.count == 3)
     }
 
+    /// `open/default` goes to Claude's default account, so an account of ChatGPT with this ID would lose its links.
+    @Test func chatGPTAccountNeverGetsTheIDDefault() throws {
+        start("claude", pid: 1, "/Applications/Claude.app")
+        directory.refresh()
+        directory.changeID(of: .default, to: "personal")
+        start("chatgpt", pid: 2, original)
+        directory.refresh()
+        #expect(directory.accounts.map(\.id.text) == ["personal", "default-chatgpt"])
+        let second = directory.accounts[1]
+        #expect(directory.isDefaultForLinks(second))
+        #expect(directory.problem(withID: "default", for: second.id) == .reserved)
+        #expect(directory.problem(withID: "default", for: directory.accounts[0].id) == nil)
+        let draft = AccountDraft(app: .chatGPT, directory: directory)
+        draft[.name] = "Default"
+        #expect(draft.id == "default-2")
+        #expect(draft.isValid)
+    }
+
+    @Test func defaultLinkFollowsTheAppOfTheRealLink() throws {
+        start("claude", pid: 1, "/Applications/Claude.app")
+        start("chatgpt", pid: 2, original)
+        directory.refresh()
+        func decide(_ link: String) throws -> Decision {
+            .decide(try #require(AccountLink(RawLink("ai-account-switch://open/" + link))), in: DecisionContext(
+                catalog: both, accounts: directory.accounts, open: Set(directory.openAccounts.keys)))
+        }
+        let claude = AccountID.default, chatGPT = try #require(AccountID("default-chatgpt"))
+        #expect(try decide("default/codex://new") == .send(chatGPT))
+        #expect(try decide("default/claude://claude.ai/new") == .send(claude))
+        #expect(try decide("default") == .show(claude))
+        #expect(try decide("default-chatgpt") == .show(chatGPT))
+        #expect(try decide("default-chatgpt/codex://new") == .send(chatGPT))
+    }
+
     @Test func eachAppKeepsItsOwnGuesses() {
         start("claude", pid: 1, "/Applications/Claude.app")
         start("chatgpt", pid: 2, original)

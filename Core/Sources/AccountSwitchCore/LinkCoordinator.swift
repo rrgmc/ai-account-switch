@@ -172,7 +172,8 @@ public final class LinkCoordinator {
         let app = job.realLink.flatMap(directory.catalog.app(for:))
         return DecisionContext(
             catalog: directory.catalog, accounts: directory.accounts, open: Set(directory.openAccounts.keys),
-            rules: directory.settings.value.rules, clues: job.clues, hasUnknownAccount: app.map { directory.appsWithUnknownAccount.contains($0.id) } ?? false)
+            rules: directory.settings.value.rules, defaultAccounts: directory.markedDefaults, clues: job.clues,
+            hasUnknownAccount: app.map { directory.appsWithUnknownAccount.contains($0.id) } ?? false)
     }
 
     private func decide(_ job: Job) -> Decision {

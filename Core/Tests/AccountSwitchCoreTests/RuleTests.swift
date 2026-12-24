@@ -213,8 +213,8 @@ struct SavedRulesTests {
         #expect(settings.appPaths == ["a": "/a"] && settings.colors == ["a": .green] && settings.links.isEmpty)
     }
 
-    /// Up to 0.3.0, the settings had only the links of Claude.
-    @Test func linksOfVersion030BecomeThoseOfClaude() throws {
+    /// Up to 0.4.0, the settings had only the links of Claude.
+    @Test func linksOfVersion040BecomeThoseOfClaude() throws {
         let old = #"{"links": {"receive": true, "holding": true, "previous_app": {"bundle_id": "x", "path": "/x.app"}}}"#
         let settings = try JSONDecoder().decode(PrivateSettings.self, from: Data(old.utf8))
         let claude = try #require(settings.links["claude"])

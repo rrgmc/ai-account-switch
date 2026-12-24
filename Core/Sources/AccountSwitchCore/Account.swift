@@ -3,6 +3,8 @@ import Foundation
 /// 1 to 32 lowercase letters, digits and hyphens, starting with a letter or a digit.
 public struct AccountID: Hashable, Sendable, CustomStringConvertible {
     public static let maximumLength = 32
+    /// In an account link, this names the default account, whatever that account's own ID is.
+    public static let `default` = AccountID("default")!
 
     public let text: String
 
@@ -34,9 +36,13 @@ public struct AccountID: Hashable, Sendable, CustomStringConvertible {
     }
 
     /// Prefers `work-chatgpt` to `work-2` when an account of another app has the ID `work`.
-    init(name: String, app: SupportedApp, accounts: [Account]) {
-        let plain = AccountID(name: name, taken: []), taken = Set(accounts.map(\.id))
-        guard let other = accounts.first(where: { $0.id == plain }), other.app != app.id,
+    /// With `reservesDefault`, the ID "default" counts as taken by the app that can have it.
+    init(name: String, app: SupportedApp, accounts: [Account], reservesDefault: Bool) {
+        let plain = AccountID(name: name, taken: [])
+        let taken = Set(accounts.map(\.id)).union(reservesDefault ? [.default] : [])
+        let owner = accounts.first { $0.id == plain }?.app
+            ?? (reservesDefault && plain == .default ? SupportedApp.claude.id : app.id)
+        guard owner != app.id,
               let withApp = AccountID("\(plain)-\(app.id)"), !taken.contains(withApp)
         else {
             self.init(name: name, taken: taken)
