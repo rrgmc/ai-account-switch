@@ -252,7 +252,7 @@ After a choice, a small message says what happened:
 
 ### Settings window
 
-- **Accounts:** name, ID, color, Dock icon and both folders of each account, and which one is the default for account links, with buttons to copy its account link and show its folders. The page also creates and removes accounts. Removing one moves our own copy to the Trash and never touches the folders. The page has a constant height, and the details scroll.
+- **Accounts:** name, ID, color, Dock icon and both folders of each account, and which one is the default for account links, with its account link, and buttons to copy that link and show the folders. The page also creates and removes accounts. Removing one moves our own copy to the Trash and never touches the folders. The page has a constant height, and the details scroll.
 - **Links:** which app receives the Claude links, and the rule of each group.
 - **General:** start at login, permission to control Claude, and check for updates. When a newer version is known, the page shows its notes and the buttons "Download…" and "Skip this version". Turning off start at login warns that Dock icons may then open the wrong account.
 

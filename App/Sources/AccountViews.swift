@@ -417,6 +417,7 @@ private struct AccountDetails: View {
                 if let newID { idEditor(newID) }
                 defaultMark
             }
+            Section { accountLink }
             Section("Dock icon") { dockIcon }
             Section {
                 folder("App folder", account.appFolder)
@@ -429,7 +430,6 @@ private struct AccountDetails: View {
                 Section("Remove \(account.name)?") { removal }
             } else {
                 HStack {
-                    Button(hasCopied ? "Copied" : "Copy account link", action: copyLink)
                     Button("Show folders", action: showFolders).disabled(existingFolders.isEmpty)
                     Spacer()
                     // The original app would bring this account back at once.
@@ -479,6 +479,20 @@ private struct AccountDetails: View {
             return "“default” always means the default account. Make this account the default first, or choose another ID."
         }
         return "“default” always means the default account. A \(app.name) account can't have this ID."
+    }
+
+    // MARK: Account link
+
+    private var accountLink: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            LabeledContent("Account link") { Button(hasCopied ? "Copied" : "Copy", action: copyLink) }
+            // It has a line of its own, because an ID can be long.
+            Text(account.link)
+                .font(.callout.monospaced())
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            Explanation("Opens \(account.name). To open a \(appName) link in this account, add “/” and that link at the end.")
+        }
     }
 
     // MARK: Dock icon
