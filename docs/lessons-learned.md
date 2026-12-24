@@ -252,6 +252,7 @@ We looked at Google's Antigravity app, version 2.42.0, and left it out. We didn'
 - From one Icon Composer document, Xcode 27 makes the layered icon for macOS 26 and later, and `AppIcon.icns` for macOS 14 and 15. (Tested: both are in the built app)
 - **The `.icns` fills the inside of stroked lines,** although Icon Composer's own preview is right. Draw the layers as filled outlines. (Tested)
 - In dark mode, a white layer without a fill of its own takes the background color. Set the fill for each appearance in `icon.json`. (Tested with `ictool`)
+- The menu bar icon, `App/Assets.xcassets/MenuBarIcon.imageset`, repeats the symbols as an SVG of 18 points. macOS colors it as a template image. Strokes are safe there, unlike in the layers of the app icon. (Tested)
 
 ## Code structure and tests
 

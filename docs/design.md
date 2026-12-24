@@ -214,7 +214,7 @@ The menu bar keeps its own single-color symbol.
 
 ### Menu bar panel
 
-- The icon is one small single-color symbol, with no text. It changes only when something needs the user, such as another app taking the Claude links, or when an update is available. A problem comes before an update.
+- The icon shows the symbols of the app icon in a single color, without the background and with no text. It changes to a warning or update symbol only when something needs the user, such as another app taking the Claude links, or when an update is available. A problem comes before an update.
 - The panel lists the accounts, each with its icon, name and state: in front, open or closed.
 - A click on an account opens it or brings it forward, and always closes the panel.
 - A "…" menu on each account has "Copy account link", "Settings" and "Quit".
