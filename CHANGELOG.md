@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-24
+
+### Fixed
+
+- A new color or name shows at once on the account's icon in the menu and the settings. The Dock icon still changes after you quit the account.
+
 ## [1.2.0] - 2026-12-24
 
 ### Changed
