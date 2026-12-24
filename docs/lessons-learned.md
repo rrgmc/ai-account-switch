@@ -253,6 +253,11 @@ We looked at Google's Antigravity app, version 2.42.0, and left it out. We didn'
 - The Keychain holds one Antigravity sign-in, under the service `gemini` and the account `antigravity`. (Tested) [One report](https://github.com/pingdotgg/t3code/issues/50337) says that all copies share it, so the last sign-in wins. [Another project](https://github.com/openbot-hub/openbot/issues/33428) found its accounts separate. Neither is about running two desktop apps.
 - The variable `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` is said to keep the sign-in in a file instead. The app contains it. (Code) We found no test of it with the desktop app.
 - [Google's terms](https://antigravity.google/terms/) forbid sharing or pooling plans across several users. They don't mention one person with several accounts. [An article](https://flaviocopes.com/google-ai-account-bans/) reports a Google support reply that several accounts running at once on one computer look like pooling. We couldn't open that reply.
+- Its links start with `antigravity://`. These are the ones that version 2.42.0 handles (Code):
+  - `antigravity://open?prompt=<text>` starts a new conversation with the text filled in. [Google documents it](https://antigravity.google/docs/features/). `project=<ID>` chooses the project, and isn't documented.
+  - `customizations/marketplaces/…`, `plugin/<ID>` and `plugins/<ID>` open a plugin or skill.
+  - `teleport/ai_studio` imports from AI Studio, and `oauth-success` reports a finished sign-in.
+- No link opens an existing conversation. The app has a page for each one, `/c/<ID>`, but no link reaches it. (Code)
 
 ## Interface lessons
 
