@@ -16,6 +16,18 @@ You need macOS 14 or later, on Apple silicon or Intel, and the Claude desktop ap
 
 The app is signed and notarized. It looks for a new version once a day and shows it in the menu bar. You can turn that off in the settings. To install a new version, download it and replace the app.
 
+## Use it with other programs
+
+A program that opens Claude links can send each one to an account, if you can set the address that it opens. Choose "Copy account link" in the account's "…" menu, and add `/` and the place where that program puts the link.
+
+For example, [High Raven](https://github.com/rrgmc/highraven) shows your Claude Code sessions and opens them in Claude. In its **Settings > App Links**, choose an account and type:
+
+```text
+ai-account-switch://open/work/{link}
+```
+
+Here `work` is the account's ID in AI Account Switch.
+
 ## Build and test
 
 You need macOS 14 or later, Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
