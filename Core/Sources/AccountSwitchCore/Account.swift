@@ -3,6 +3,8 @@ import Foundation
 /// 1 to 32 lowercase letters, digits and hyphens, starting with a letter or a digit.
 public struct AccountID: Hashable, Sendable, CustomStringConvertible {
     public static let maximumLength = 32
+    /// In an account link, this names the default account, whatever that account's own ID is.
+    public static let `default` = AccountID("default")!
 
     public let text: String
 

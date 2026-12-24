@@ -23,6 +23,13 @@ func account(_ id: String, name: String? = nil, app: String = "claude") -> Accou
         appFolder: "/Users/you/Library/Application Support/\(app)-\(id)", codeFolder: "/Users/you/.\(app)-\(id)")
 }
 
+/// An account that uses the original app with its default folders.
+func originalAccount(_ id: String, app: SupportedApp = .claude) -> Account {
+    Account(
+        id: AccountID(id)!, name: id.capitalized, app: app.id,
+        appFolder: catalog.defaultAppFolder(of: app), codeFolder: catalog.defaultCodeFolder(of: app))
+}
+
 /// A folder that is deleted at the end of a test.
 final class TemporaryFolder {
     let url: URL

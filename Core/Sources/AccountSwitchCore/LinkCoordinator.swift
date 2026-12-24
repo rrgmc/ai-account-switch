@@ -169,7 +169,8 @@ public final class LinkCoordinator {
     private func context(_ job: Job) -> DecisionContext {
         DecisionContext(
             catalog: directory.catalog, accounts: directory.accounts, open: Set(directory.openAccounts.keys),
-            rules: directory.settings.value.rules, clues: job.clues, hasUnknownAccount: directory.hasUnknownAccount)
+            rules: directory.settings.value.rules, defaultAccounts: directory.markedDefaults, clues: job.clues,
+            hasUnknownAccount: directory.hasUnknownAccount)
     }
 
     private func decide(_ job: Job) -> Decision {

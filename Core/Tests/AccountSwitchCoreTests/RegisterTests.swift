@@ -19,6 +19,18 @@ struct AccountRegisterTests {
         #expect(register.appPaths.count == 3)
     }
 
+    @Test func originalAccountDoesNotTakeTheIDFromAnotherDefault() {
+        var register = AccountRegister()
+        let id = register.record(found("/s/Claude", isDefault: true), app: .claude, hasDefault: true)
+        #expect(id?.text == "default-2")
+    }
+
+    @Test func onlyTheDefaultAccountGetsTheIDDefault() {
+        var register = AccountRegister()
+        #expect(register.record(found("/s/Claude-Default"), app: .claude)?.text == "default-2")
+        #expect(register.record(found("/s/Claude", isDefault: true), app: .claude)?.text == "default")
+    }
+
     @Test(arguments: [
         ("/s/Claude-Work", "Work"), ("/s/claude_big client", "Big client"), ("/s/Claudette", "Claudette"),
         ("/s/client", "client"), ("/s/Work/Claude", "Work"), ("/Claude/Claude", "Claude"),

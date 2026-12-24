@@ -106,6 +106,33 @@ public struct AppCatalog: Sendable {
     /// The original app can be in any of these places.
     public func originalPaths(of app: SupportedApp) -> [String] { app.originalPaths.map(expand) }
 
+    /// The account uses the original app with its default folder.
+    public func usesOriginalApp(_ account: Account) -> Bool {
+        app(id: account.app).map { FolderKey(defaultAppFolder(of: $0)) == FolderKey(account.appFolder) } ?? false
+    }
+
+    /// The default account of an app, which account links with "default" go to. `marked` holds what the
+    /// user chose, by app. Without a choice, it is the account of the original app.
+    ///
+    /// An account that has the ID "default" itself comes first, so that no link goes to an account
+    /// other than the one with its ID.
+    public func defaultAccount(
+        of app: SupportedApp, in accounts: [Account], marked: [String: AccountID]
+    ) -> Account? {
+        let accounts = accounts.filter { $0.app == app.id }
+        return accounts.first { $0.id == .default } ?? accounts.first { $0.id == marked[app.id] }
+            ?? accounts.first(where: usesOriginalApp)
+    }
+
+    /// The account that an account link with this ID names. `app` is the app of the real link.
+    func account(
+        named id: AccountID, in accounts: [Account], marked: [String: AccountID], for app: SupportedApp?
+    ) -> Account? {
+        guard id == .default else { return accounts.first { $0.id == id } }
+        let apps = (app.map { [$0] } ?? []) + apps
+        return apps.lazy.compactMap { defaultAccount(of: $0, in: accounts, marked: marked) }.first
+    }
+
     func expand(_ path: String) -> String {
         path.hasPrefix("~/") ? home + path.dropFirst() : path
     }

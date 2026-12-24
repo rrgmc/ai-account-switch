@@ -70,6 +70,7 @@ struct AccountsPage: View {
                     ForEach(directory.accounts) { account in
                         AccountRow(
                             name: account.name, icon: AccountIcon(account, in: directory, isDemo: isDemo),
+                            isDefault: directory.isDefaultForLinks(account),
                             isSelected: selection.draft == nil && account.id == selected?.id
                         ) { selection.select(account.id) }
                     }
@@ -90,6 +91,7 @@ struct AccountsPage: View {
 private struct AccountRow: View {
     let name: String
     let icon: AccountIcon
+    let isDefault: Bool
     let isSelected: Bool
     let select: () -> Void
     @FocusState private var isFocused: Bool
@@ -105,6 +107,7 @@ private struct AccountRow: View {
                 icon
                 Text(name).lineLimit(1)
                 Spacer(minLength: 0)
+                if isDefault { Text("Default").font(.caption).opacity(0.7).fixedSize() }
             }
             .padding(6)
             .foregroundStyle(isSelected ? Color(nsColor: .alternateSelectedControlTextColor) : .primary)
@@ -301,6 +304,7 @@ private struct NewAccountForm: View {
         case .nameMissing: "The account needs a name."
         case .idInvalid: AccountDetails.idRule
         case .idTaken: "Another account has this ID."
+        case .idReserved: "“default” always means the default account. Choose another ID."
         case .notAPath: "Write a full path, such as ~/Library/Application Support/Claude-Work."
         case .notAFolder: "This is a file."
         case .usedBy(let name): "“\(name)” uses this folder. Each account needs its own."
@@ -384,6 +388,7 @@ private struct AccountDetails: View {
                     if newID == nil { Button("Change…") { newID = account.id.text } }
                 }
                 if let newID { idEditor(newID) }
+                defaultMark
             }
             Section("Dock icon") { dockIcon }
             Section {
@@ -401,11 +406,36 @@ private struct AccountDetails: View {
                     Button("Show folders", action: showFolders).disabled(existingFolders.isEmpty)
                     Spacer()
                     // The original app would bring this account back at once.
-                    if !directory.isDefault(account) { Button("Remove…") { asksToRemove = true } }
+                    if !directory.usesOriginalApp(account) { Button("Remove…") { asksToRemove = true } }
                 }
             }
         }
         .formStyle(.grouped)
+    }
+
+    // MARK: Default account
+
+    @ViewBuilder
+    private var defaultMark: some View {
+        let blocking = directory.accountBlockingDefault(account)
+        LabeledContent {
+            if directory.isDefaultForLinks(account) {
+                Text("Yes")
+            } else {
+                Button("Make default") {
+                    directory.makeDefault(account.id)
+                    actions.changed()
+                }
+                .disabled(blocking != nil)
+            }
+        } label: {
+            Text("Default account")
+            if let blocking {
+                Text("\(blocking.name) has the ID “default”. Change that ID first.")
+            } else {
+                Text("Account links with “default” go to the default account.")
+            }
+        }
     }
 
     // MARK: Dock icon
@@ -537,6 +567,10 @@ private struct AccountDetails: View {
                     Text(Self.idRule)
                 case .taken:
                     Text("Another account has this ID.")
+                case .reserved:
+                    Text("“default” always means the default account. Make this account the default first, or choose another ID.")
+                case nil where account.id == .default:
+                    Text("Account links with “default” will still go to this account.")
                 case nil:
                     Label("Account links with “\(account.id.text)” will stop working.", systemImage: "exclamationmark.triangle")
                 }

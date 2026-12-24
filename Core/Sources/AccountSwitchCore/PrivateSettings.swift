@@ -10,6 +10,8 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
     /// The colors that the user picked, by account ID.
     public var colors: [String: AccountColor] = [:]
     public var rules = LinkRules()
+    /// The IDs of the accounts that the user marked as default, by app.
+    public var defaultAccounts: [String: String] = [:]
     public var links = LinkReceiving()
     /// The copies that we made, by account ID.
     public var copies: [String: OwnCopy] = [:]
@@ -22,6 +24,7 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case appPaths = "app_paths"
         case colors, rules, links, copies, updates
+        case defaultAccounts = "default_accounts"
         case isSetUp = "set_up"
     }
 
@@ -38,6 +41,7 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
         let colorNames = try? values.decodeIfPresent([String: String].self, forKey: .colors)
         colors = (colorNames ?? [:]).compactMapValues(AccountColor.init)
         rules = (try? values.decodeIfPresent(LinkRules.self, forKey: .rules)) ?? LinkRules()
+        defaultAccounts = (try? values.decodeIfPresent([String: String].self, forKey: .defaultAccounts)) ?? [:]
         links = (try? values.decodeIfPresent(LinkReceiving.self, forKey: .links)) ?? LinkReceiving()
         let saved = try? values.decodeIfPresent([String: Readable<OwnCopy>].self, forKey: .copies)
         copies = (saved ?? [:]).compactMapValues(\.value)
