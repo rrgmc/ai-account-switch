@@ -391,7 +391,7 @@ Test:
 
 Before the release:
 
-- [ ] Make the repository public, and create the [update keys](#update-feed).
+- [x] Make the repository public, and create the [update keys](#update-feed).
 - [x] Describe the app as unofficial. The README does.
 - [x] Credit MultiClaude and Juggler in the README.
 
