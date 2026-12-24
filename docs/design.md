@@ -204,6 +204,12 @@ When the original `Claude.app` is newer than a closed copy, make the copy again 
 
 We look 10 seconds after an account closes, and again just before one opens. The new copy is made under a temporary name, and then changes places with the old one in one step. When this fails, the account opens from the old copy.
 
+## App icon
+
+The app icon shows two invented symbols, a sunburst and a swirl, with two arrows that run in a circle between them. The background is split into orange and green. The symbols suggest AI apps, and must stay clearly different from the logos of real companies.
+
+The menu bar keeps its own single-color symbol.
+
 ## Screens
 
 ### Menu bar panel

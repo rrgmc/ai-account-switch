@@ -41,6 +41,7 @@ bash scripts/test-update.sh
 - `Core/Sources/CopyIcons`: draws and sets the icons of the copies. It needs AppKit, and it is in the package so that `swift test` covers it.
 - `App/Sources`: the app. `SystemRuntime` handles real processes, and `InventedRuntime` handles the demo's. `SystemDefaultApps` and `InventedDefaultApps` do the same for the default app, `AppCopies` and `InventedCopies` for the copies, and `SystemLoginItem` and `InventedLoginItem` for the start at login.
 - `App/project.yml`: the Xcode project and the Info.plist files are generated from this. Don't commit them.
+- `App/AppIcon.icon`: the app icon, an Icon Composer document. Draw its layers as filled outlines, without strokes. The [lessons](docs/lessons-learned.md#app-icon) say why.
 - `scripts/release-macos.sh`: tests, builds, signs and notarizes the disk image. A tag `vX.Y.Z` starts `.github/workflows/release.yml`, which runs it and publishes the GitHub release. The tag is the version. Without `--test`, the build declares `claude`, so leave that to the workflow.
 - `scripts/make-appcast.sh`: signs the disk image for Sparkle and writes the signed update feed, `appcast.xml`. A prerelease gets none. The [design](docs/design.md#update-feed) says where the feed and the keys are.
 - `changelog.d`: one fragment for each change that users notice. Don't edit `CHANGELOG.md`.
