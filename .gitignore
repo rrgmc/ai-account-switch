@@ -13,3 +13,4 @@
 CLAUDE.local.md
 local/
 .claude/worktrees/
+.claude/settings.local.json

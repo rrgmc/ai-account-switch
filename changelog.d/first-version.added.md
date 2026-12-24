@@ -1,0 +1,4 @@
+- Each Claude desktop account gets its own app, with its own name and Dock icon. When the Dock opens a copy with the wrong account, the app corrects it.
+- Account links such as `ai-account-switch://open/work/claude://claude.ai/new` open in the account that they name.
+- If you turn it on in the settings, the app also receives plain `claude://` links. It finds the right account or asks you.
+- The menu bar menu shows your accounts, and the settings create, change and remove them.

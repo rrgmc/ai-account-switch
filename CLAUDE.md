@@ -18,6 +18,9 @@ open -a "$APP" "ai-account-switch-test://claude.ai/chat/1"     # a plain link to
 
 # Release, without becoming a candidate for the real Claude links
 xcodebuild -project App/AIAccountSwitch.xcodeproj -scheme AIAccountSwitch -configuration Release -derivedDataPath build CLAUDE_LINK_SCHEME=ai-account-switch-test build
+
+# The release's disk image, signed ad hoc, not notarized, with the test scheme
+bash scripts/release-macos.sh 0.1.0 --test
 ```
 
 - `--demo-folder <folder>` sets the demo's data folder. `--demo-choose <ID>` answers each chooser. `--demo-settings links`, `accounts` or `general` opens that page. `--demo-setup` shows the first-run setup.
@@ -35,6 +38,8 @@ xcodebuild -project App/AIAccountSwitch.xcodeproj -scheme AIAccountSwitch -confi
 - `Core/Sources/CopyIcons`: draws and sets the icons of the copies. It needs AppKit, and it is in the package so that `swift test` covers it.
 - `App/Sources`: the app. `SystemRuntime` handles real processes, and `InventedRuntime` handles the demo's. `SystemDefaultApps` and `InventedDefaultApps` do the same for the default app, `AppCopies` and `InventedCopies` for the copies, and `SystemLoginItem` and `InventedLoginItem` for the start at login.
 - `App/project.yml`: the Xcode project and the Info.plist files are generated from this. Don't commit them.
+- `scripts/release-macos.sh`: tests, builds, signs and notarizes the disk image. A tag `vX.Y.Z` starts `.github/workflows/release.yml`, which runs it and publishes the GitHub release. The tag is the version. Without `--test`, the build declares `claude`, so leave that to the workflow.
+- `changelog.d`: one fragment for each change that users notice. Don't edit `CHANGELOG.md`.
 
 ## Rules
 
