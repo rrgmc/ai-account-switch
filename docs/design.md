@@ -327,8 +327,8 @@ Test:
 - [x] A connector sign-in that was started outside a session, such as in Claude's settings. Note the kind of link, and whether we ask. It came back as a "new chat" link. We asked, and the right account was preselected.
 - [ ] A connector link sent to the wrong account. Use a connector that is easy to disconnect.
 - [ ] The account preselected for sign-ins is the right one. Record this for a few days of normal use.
-- [ ] The links return to the previous app when our app quits.
-- [ ] The chooser appears without bringing the settings window forward, and the focus then moves to Claude.
+- [x] The links return to the previous app when our app quits. They went back to Juggler, and our app took them again at its next start.
+- [x] The chooser appears without bringing the settings window forward, and the focus then moves to Claude. Tested with the settings window open and another account in front. Claude accepted typing without a click.
 
 ### 3. Account management
 
