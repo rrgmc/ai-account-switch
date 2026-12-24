@@ -1,1 +1,0 @@
-- The settings window stays in front after you answer the macOS question that "Allow…" opens.

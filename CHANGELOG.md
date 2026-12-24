@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.0] - 2026-12-24
+
+### Added
+
+- ChatGPT accounts: each one gets its own copy of ChatGPT with its own Dock icon, and `codex://` links reach the right account. Turn on "Receive ChatGPT links" in the Links settings. This isn't tested with two signed-in ChatGPT accounts yet.
+
+### Changed
+
+- An account of the original Claude or ChatGPT app has the plain icon of that app in the lists, as in the Dock. Before, it had a circle with its color.
+
+### Fixed
+
+- The settings window stays in front after you answer the macOS question that "Allow…" opens.
+
 ## [0.4.0] - 2026-12-24
 
 ### Added
