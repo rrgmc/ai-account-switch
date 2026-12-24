@@ -208,11 +208,12 @@ We look 10 seconds after an account closes, and again just before one opens. The
 
 ### Menu bar panel
 
-- The icon is one small single-color symbol, with no text. It changes only when something needs the user, such as another app taking the Claude links.
+- The icon is one small single-color symbol, with no text. It changes only when something needs the user, such as another app taking the Claude links, or when an update is available. A problem comes before an update.
 - The panel lists the accounts, each with its icon, name and state: in front, open or closed.
 - A click on an account opens it or brings it forward, and always closes the panel.
 - A "…" menu on each account has "Copy account link", "Settings" and "Quit".
 - Below the accounts, the panel says whether we receive Claude links, and what happened to the last link, such as "chat, sent to Work".
+- When an update is available, the panel says so, and "Show update…" opens Sparkle's window.
 
 ### Link chooser
 
@@ -288,6 +289,7 @@ The feed is `appcast.xml`, a file of each GitHub release. Installed copies read 
 - **Prereleases:** GitHub never treats a prerelease as the latest release, and we make no feed for one. No copy is updated to a prerelease. A copy of a prerelease finds the next full release, when that has more commits.
 - **Contents:** only the newest version, with its section of `CHANGELOG.md` as release notes.
 - **Signatures:** one key signs the disk image and the feed. The app refuses a feed without a valid signature or for another app, and checks an update before unpacking it.
+- **Notice:** a scheduled check never opens a window, because that could take the keyboard while a link is on its way. The menu bar shows the update until the user installs, skips or postpones it.
 - **Keys:** the environment `release` on GitHub holds the secret `SPARKLE_PRIVATE_KEY` and the variable `SPARKLE_PUBLIC_KEY`. The release fails before the build when one is missing or they don't belong together.
 - **Other builds:** Debug builds and `--test` releases have no feed. With `--demo-updates`, a demo accepts a feed only from `http://localhost`.
 
@@ -371,7 +373,7 @@ Built, and tested with invented accounts, a stand-in app and small signed apps:
 
 The login item and the App Management permission aren't tested yet.
 
-An update with Sparkle is tested between two ad hoc builds in demo mode, with a throwaway key and a feed on the same Mac. The app installed the update, quit and started again. It refused a changed feed and a changed disk image. An update between two real releases isn't tested yet.
+An update with Sparkle is tested between two ad hoc builds in demo mode, with a throwaway key and a feed on the same Mac. The app installed the update, quit and started again. It refused a changed feed and a changed disk image. The menu bar notice opened Sparkle's window and went away after the window closed, tested without real clicks. An update between two real releases isn't tested yet.
 
 Test:
 

@@ -253,6 +253,8 @@ We looked at Google's Antigravity app, version 2.42.0, and left it out. We didn'
 - Stapling changes the disk image. Sign it for Sparkle afterwards.
 - Sparkle starts the updated app without arguments. An update test therefore needs Debug builds, which are demos by default. A Release build would open the real accounts. (Tested)
 - Sparkle keeps its settings and its installer apart by bundle ID. Give a test build its own, or it shares them with the installed app.
+- For an app without a Dock icon, Sparkle opens the window of a scheduled check behind the other apps. Shortly after a start, it brings the window to the front. This is from Sparkle's source, not from a test.
+- The delegate of Sparkle's user interface can show the update of a scheduled check in its own way, and `checkForUpdates` then opens the window. (Tested)
 - A feed at `http://localhost` needs no exception from macOS's rule for secure connections. (Tested)
 - Use our own bundle ID, URL scheme and data folder, so the app can be installed beside Juggler.
 

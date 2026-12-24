@@ -91,13 +91,13 @@ struct WindowRenderer {
     }
 
     private func panels() async throws -> [(String, AnyView)] {
-        func panel(_ sample: Sample, _ lastResult: String?, uncorrected: Set<AccountID> = [], isSetupUnfinished: Bool = false) -> AnyView {
+        func panel(_ sample: Sample, _ lastResult: String?, uncorrected: Set<AccountID> = [], isSetupUnfinished: Bool = false, update: String? = nil) -> AnyView {
             AnyView(PanelView(
                 directory: sample.directory, receiver: sample.receiver, uncorrected: uncorrected,
-                lastResult: lastResult, isSetupUnfinished: isSetupUnfinished, isDemo: true, actions: .init()))
+                lastResult: lastResult, isSetupUnfinished: isSetupUnfinished, availableUpdate: update, isDemo: true, actions: .init()))
         }
-        func icon(_ needsUser: Bool) -> AnyView {
-            let image = StatusItemController.icon(needsUser: needsUser) ?? NSImage()
+        func icon(_ needsUser: Bool, hasUpdate: Bool = false) -> AnyView {
+            let image = StatusItemController.icon(needsUser: needsUser, hasUpdate: hasUpdate) ?? NSImage()
             return AnyView(Image(nsImage: image).foregroundStyle(.primary).padding(6))
         }
         let off = try Sample("off", catalog: catalog), on = try Sample("on", catalog: catalog)
@@ -135,6 +135,7 @@ struct WindowRenderer {
             account: account, color: .green, appPath: "/System/Applications/Calculator.app", isDemo: false)
         return [
             ("account-icon", AnyView(appIcon)), ("icon", icon(false)), ("icon-attention", icon(true)),
+            ("icon-update", icon(false, hasUpdate: true)), ("panel-update", panel(off, "chat, sent to Work", update: "1.2.0")),
             ("panel-setup", panel(off, nil, isSetupUnfinished: true)),
             ("panel-off", panel(off, "chat, sent to Work")), ("panel-receiving", panel(on, "connector sign-in, sent to Work")),
             ("panel-taken", panel(taken, nil)),

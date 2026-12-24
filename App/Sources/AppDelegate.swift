@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.setup = setup
         statusItem = StatusItemController(
             directory: directory, coordinator: coordinator, receiver: receiver, corrector: corrector,
-            settings: settings, setup: setup, isDemo: isDemo)
+            settings: settings, setup: setup, updates: general.updates, isDemo: isDemo)
         NSApp.mainMenu = .forWindows
         hasFinishedLaunching = true
         processesChanged()
