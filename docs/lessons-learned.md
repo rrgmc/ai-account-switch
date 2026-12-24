@@ -216,15 +216,16 @@ Opening the link normally would send it back to our own app. Send the "open URL"
 
 ### ChatGPT
 
-We read version 26.1218.42203 and never started it. Every point here is from its code, unless it says otherwise. (Code)
+We read version 26.1218.42203, and once started it twice with empty folders on 24 December 2026. Every point here is from its code, unless it says otherwise. (Code)
 
 - It grew out of the Codex app and keeps its names. Its bundle ID is `com.openai.codex`, and its links start with `codex://`. Its default folders are `~/Library/Application Support/Codex` and `~/.codex`.
-- `CODEX_ELECTRON_USER_DATA_PATH` sets the app folder, and `CODEX_HOME` the code folder. ChatGPT opens a second profile with both variables and with `--user-data-dir` for the same folder, because its browser engine reads the argument. Pass all three.
+- `CODEX_ELECTRON_USER_DATA_PATH` sets the app folder, and `CODEX_HOME` the code folder. ChatGPT opens a second profile with both variables and with `--user-data-dir` for the same folder, because its browser engine reads the argument. Pass all three. Two processes then ran at the same time, each with its own folders, and no file of the default folders was open or changed. (Tested, not signed in)
 - **The sign-in is in the code folder,** in `auth.json`. Two accounts with the same `CODEX_HOME` would share it.
-- To find the running accounts, read the process's environment. This works for a stand-in app. (Tested) We haven't tried it with ChatGPT.
+- To find the running accounts, read the process's environment. (Tested)
 - With the app folder set, only one process can use a folder, and `CODEX_HOME` is kept. Without it, a `CODEX_HOME` from the user's shell settings wins.
 - Chats are files such as `sessions/2026/12/24/rollout-<time>-<ID>.jsonl` in the code folder, or in `archived_sessions`. They can be compressed, with `.zst` at the end. We haven't seen a real one.
 - It makes itself the default app for its links when it starts.
+- All accounts write their logs to the same folder, `~/Library/Logs/com.openai.codex`. (Tested) We don't know whether links appear there.
 - It also opens `https://chatgpt.com` links. macOS gives those to ChatGPT directly, so they never reach our app.
 - It updates itself with Sparkle, in place. That probably removes the icon of a copy, and starts the copy again without its folders. (Idea)
 - Its settings can choose another Dock icon, which then hides ours while the app runs. The choice is shared by all copies.

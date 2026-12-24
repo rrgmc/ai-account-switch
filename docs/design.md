@@ -2,7 +2,7 @@
 
 AI Account Switch is a macOS menu bar app for people who use several Claude or ChatGPT desktop accounts on one Mac. It gives each account its own app, and it sends each link to the right account.
 
-This document says what we will build. [Lessons learned](lessons-learned.md) says how Claude, Juggler and MultiClaude behave, and how sure we are of each fact. Stages 1 to 3 are built, and their tests with a real Claude have begun. Stage 4 is built, and isn't tested with a real ChatGPT yet.
+This document says what we will build. [Lessons learned](lessons-learned.md) says how Claude, Juggler and MultiClaude behave, and how sure we are of each fact. Stages 1 to 3 are built, and their tests with a real Claude have begun. Stage 4 is built, and isn't tested with signed-in ChatGPT accounts yet.
 
 Most sections say "Claude", which came first. They apply to each [supported app](#supported-apps) with its own accounts, links, rules and permission.
 
@@ -415,12 +415,12 @@ Built, and tested with invented accounts and a second stand-in app:
 - Finding a chat's account by the names of the files in its code folder. This also finds closed chats. When the search isn't complete within a second, we ask.
 - With real processes of the stand-in: reading both folders from the environment, choosing the account of a link, finding the account of a chat, and correcting a start without folders. Handing over the link wasn't tested, because macOS had not allowed this build to do it. The code for it is the same as for Claude.
 
-Nobody has started a real ChatGPT through this app yet. What we know about it comes from its code.
+The original ChatGPT ran twice at the same time with empty folders, opened with the settings that this app passes. It wasn't signed in, and this app didn't open it.
 
 Test:
 
-- [ ] Two ChatGPT accounts run at the same time and stay signed in.
-- [ ] We can read a running ChatGPT's folders from its environment.
+- [ ] Two ChatGPT accounts run at the same time and stay signed in. Two ran at the same time without a sign-in.
+- [x] We can read a running ChatGPT's folders from its environment. Our code matched each of the two processes to its folders.
 - [ ] A `codex://` link reaches the chosen account, also when the account is closed. Check that 3 seconds are enough.
 - [ ] A connector sign-in finishes in the chosen account.
 - [ ] A link to an existing chat finds its account. This checks the names of the chat files.
