@@ -242,6 +242,11 @@ We looked at Google's Antigravity app, version 2.42.0, and left it out. We didn'
 - **Give the link chooser its own window, and close it after the choice.** Juggler shows links in its main window and leaves that open.
 - **Leave out unrelated features.** MultiClaude also manages keep-awake, scrolling and usage. This project doesn't need them.
 
+### Settings window
+
+- **Give a page a constant height if its content changes a lot.** When the Accounts page grew after a click, `NSTabViewController` resized the window only at the next change. SwiftUI then centered the page in the lower window, and its top went under the toolbar. The Links and General pages did follow their height. We didn't find the reason for the difference. (Tested on macOS 27.3)
+- **With keyboard navigation on in macOS, plain SwiftUI buttons get a focus ring,** and a click doesn't move the focus to the clicked button. Show the focus in the row's background, and move it with the selection. (Tested)
+
 ### App icon
 
 - From one Icon Composer document, Xcode 27 makes the layered icon for macOS 26 and later, and `AppIcon.icns` for macOS 14 and 15. (Tested: both are in the built app)

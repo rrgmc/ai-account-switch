@@ -254,7 +254,7 @@ struct WindowRenderer {
             }
             return AnyView(AccountsPage(
                 directory: sample.directory, manager: sample.manager, selection: selection, isDemo: true, newID: newID,
-                asksToRemove: removes, createProblem: problem))
+                asksToRemove: removes, createProblem: problem, showsWholePage: true))
         }
         let sample = try Sample("accounts", catalog: catalog), client = sample.directory.accounts[2].id
         let work = sample.directory.accounts[1].id

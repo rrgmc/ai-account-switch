@@ -20,6 +20,12 @@ struct AccountsPage: View {
     var newID: String?
     var asksToRemove = false
     var createProblem: AccountManager.CreateProblem?
+    /// The page is then as high as the details, without scrolling.
+    var showsWholePage = false
+
+    /// The window resizes too late when the page grows, and its top then goes under the toolbar. So the
+    /// height is constant, and the details scroll.
+    private static let height: CGFloat = 540
 
     private var selected: Account? {
         directory.accounts.first { $0.id == selection.id } ?? directory.accounts.first
@@ -29,48 +35,47 @@ struct AccountsPage: View {
         HStack(alignment: .top, spacing: 0) {
             list
             Divider()
-            if let draft = selection.draft {
-                NewAccountForm(
-                    draft: draft, directory: directory, manager: manager, selection: selection, problem: createProblem)
-            } else if let selected {
-                AccountDetails(
-                    account: selected, directory: directory, manager: manager, selection: selection, isDemo: isDemo,
-                    actions: actions, newID: newID, asksToRemove: asksToRemove
-                )
-                // The fields keep what is typed, so another account needs new ones.
-                .id(selected.appFolder)
-            } else {
-                Text("Open Claude, and its account appears here. You can also add an account.")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(40)
-                    .frame(maxWidth: .infinity, minHeight: 380)
-            }
+            details
+                .scrollDisabled(showsWholePage)
+                .fixedSize(horizontal: false, vertical: showsWholePage)
         }
-        .frame(width: 680)
-        .frame(minHeight: 380)
+        .frame(width: 680, height: showsWholePage ? nil : Self.height)
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        if let draft = selection.draft {
+            NewAccountForm(
+                draft: draft, directory: directory, manager: manager, selection: selection, problem: createProblem)
+        } else if let selected {
+            AccountDetails(
+                account: selected, directory: directory, manager: manager, selection: selection, isDemo: isDemo,
+                actions: actions, newID: newID, asksToRemove: asksToRemove
+            )
+            // The fields keep what is typed, so another account needs new ones.
+            .id(selected.appFolder)
+        } else {
+            Text("Open Claude, and its account appears here. You can also add an account.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(40)
+                .frame(maxWidth: .infinity, minHeight: 380)
+        }
     }
 
     private var list: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(directory.accounts) { account in
-                let isSelected = selection.draft == nil && account.id == selected?.id
-                Button { selection.select(account.id) } label: {
-                    HStack(spacing: 8) {
-                        AccountIcon(account, in: directory, isDemo: isDemo)
-                        Text(account.name).lineLimit(1)
-                        Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 12) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(directory.accounts) { account in
+                        AccountRow(
+                            name: account.name, icon: AccountIcon(account, in: directory, isDemo: isDemo),
+                            isSelected: selection.draft == nil && account.id == selected?.id
+                        ) { selection.select(account.id) }
                     }
-                    .padding(6)
-                    .foregroundStyle(isSelected ? Color(nsColor: .alternateSelectedControlTextColor) : .primary)
-                    .background(
-                        isSelected ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: .rect(cornerRadius: 7))
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
-            Spacer(minLength: 12)
+            .scrollBounceBehavior(.basedOnSize)
             Button("Add account…", systemImage: "plus") {
                 selection.created = nil
                 selection.draft = AccountDraft(app: directory.catalog.apps[0], directory: directory)
@@ -79,6 +84,41 @@ struct AccountsPage: View {
         }
         .padding(10)
         .frame(width: 180, alignment: .leading)
+    }
+}
+
+private struct AccountRow: View {
+    let name: String
+    let icon: AccountIcon
+    let isSelected: Bool
+    let select: () -> Void
+    @FocusState private var isFocused: Bool
+
+    private var background: AnyShapeStyle {
+        if isSelected { return AnyShapeStyle(Color(nsColor: .selectedContentBackgroundColor)) }
+        return isFocused ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear)
+    }
+
+    var body: some View {
+        Button(action: select) {
+            HStack(spacing: 8) {
+                icon
+                Text(name).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(6)
+            .foregroundStyle(isSelected ? Color(nsColor: .alternateSelectedControlTextColor) : .primary)
+            .background(background, in: .rect(cornerRadius: 7))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        // With keyboard navigation, a click leaves the system's ring around the row. The background shows
+        // the focus instead.
+        .focused($isFocused)
+        .focusEffectDisabled()
+        // A click doesn't move the focus, so another row would keep that background.
+        .onChange(of: isSelected, initial: true) { if isSelected { isFocused = true } }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -190,8 +230,6 @@ private struct NewAccountForm: View {
         .formStyle(.grouped)
         // Without a border, an empty field can't be seen, and neither can the focus.
         .textFieldStyle(.roundedBorder)
-        .scrollDisabled(true)
-        .fixedSize(horizontal: false, vertical: true)
         .onAppear { isNameFocused = true }
     }
 
@@ -302,6 +340,7 @@ private struct AccountDetails: View {
         _asksToRemove = State(initialValue: asksToRemove)
     }
 
+    private static let removalButtons = "removal buttons"
     static let idRule = "An ID has 1 to 32 lowercase letters, digits and hyphens. It starts with a letter or a digit."
 
     private var appName: String { directory.catalog.app(id: account.app)?.name ?? account.app }
@@ -309,6 +348,14 @@ private struct AccountDetails: View {
     private var isBusy: Bool { manager.activities[account.id] != nil }
 
     var body: some View {
+        ScrollViewReader { scroll in
+            form
+                // The question is longer than the buttons that it replaces, and would end below the window.
+                .onChange(of: asksToRemove) { if asksToRemove { scroll.scrollTo(Self.removalButtons, anchor: .bottom) } }
+        }
+    }
+
+    private var form: some View {
         Form {
             if selection.created == account.id {
                 Section {
@@ -359,8 +406,6 @@ private struct AccountDetails: View {
             }
         }
         .formStyle(.grouped)
-        .scrollDisabled(true)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Dock icon
@@ -464,6 +509,7 @@ private struct AccountDetails: View {
             Button("Cancel") { asksToRemove = false }
             Button("Remove", role: .destructive, action: remove).disabled(isOpen || isBusy)
         }
+        .id(Self.removalButtons)
     }
 
     private func remove() {
