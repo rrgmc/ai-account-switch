@@ -4,7 +4,7 @@ A macOS menu bar app for people who use several Claude desktop accounts on one M
 
 This is an unofficial app. Anthropic didn't make it and doesn't endorse it.
 
-It is at an early stage: it finds your running accounts and opens them. It delivers account links such as `ai-account-switch://open/work/claude://claude.ai/new`. If you turn it on in the settings, it also receives plain `claude://` links, and finds the right account or asks you. [Design](docs/design.md) says what is planned, and [Lessons learned](docs/lessons-learned.md) says how Claude and macOS behave.
+It is at an early stage, and there is no release yet. It finds your running accounts, creates new ones, and opens each from its own copy of Claude with its own Dock icon. When the Dock opens a copy with the wrong account, the app corrects it. It delivers account links such as `ai-account-switch://open/work/claude://claude.ai/new`. If you turn it on in the settings, it also receives plain `claude://` links, and finds the right account or asks you. [Design](docs/design.md) says what is planned, and [Lessons learned](docs/lessons-learned.md) says how Claude and macOS behave.
 
 ## Build and test
 
@@ -27,6 +27,8 @@ A Debug build always uses invented accounts, unless you start it with `--live`.
 ## Credits
 
 [MultiClaude](https://github.com/QuentinCar0n/multiclaude) and [Juggler](https://madewithlove.com/about/playground/juggler/) gave ideas for this app. It contains no code from them.
+
+[Sparkle](https://sparkle-project.org) updates the app.
 
 ## Licence
 

@@ -30,6 +30,8 @@ public enum DeliveryFailure: Error, Equatable, Sendable {
     case notReady
     case notRunning
     case permissionDenied
+    /// An app with the wrong folders is still running.
+    case didNotQuit
     /// The number that macOS gave for the failure.
     case notSent(Int)
 }
@@ -63,5 +65,9 @@ public protocol AccountRuntime: AnyObject {
     func send(_ link: RawLink, to process: ProcessIdentity) throws(DeliveryFailure)
 
     func bringForward(_ process: ProcessIdentity)
+    /// Quits it as the user would, never by force.
     func quit(_ process: ProcessIdentity)
+
+    /// Quits it in the same way, and waits. False when it still runs after a while.
+    func stop(_ process: ProcessIdentity) async -> Bool
 }

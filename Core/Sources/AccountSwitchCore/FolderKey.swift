@@ -26,4 +26,7 @@ public struct FolderKey: Hashable, Sendable {
     public func contains(_ other: FolderKey) -> Bool {
         other == self || other.text.hasPrefix(text == "/" ? "/" : text + "/")
     }
+
+    /// One is the other, or is inside it.
+    func overlaps(_ other: FolderKey) -> Bool { contains(other) || other.contains(self) }
 }

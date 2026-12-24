@@ -29,6 +29,12 @@ public struct LinkRules: Equatable, Sendable {
             rules[app] = groups.mapValues { $0 == .account(old) ? .account(new) : $0 }
         }
     }
+
+    mutating func remove(_ id: AccountID) {
+        for (app, groups) in rules {
+            for (group, rule) in groups where rule == .account(id) { self[app, group] = .automatic }
+        }
+    }
 }
 
 /// Saved as `{"claude": {"chats": "account:work", "sessions": "ask"}}`. A colon can't be in an ID, so

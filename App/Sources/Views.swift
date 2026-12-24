@@ -1,20 +1,10 @@
 import AccountSwitchCore
 import AppKit
+import CopyIcons
 import SwiftUI
 
 extension AccountColor {
-    var color: Color {
-        switch self {
-        case .blue: .blue
-        case .green: .green
-        case .orange: .orange
-        case .purple: .purple
-        case .pink: .pink
-        case .teal: .teal
-        case .indigo: .indigo
-        case .brown: .brown
-        }
-    }
+    var color: Color { Color(nsColor: nsColor) }
 }
 
 /// The icon of the account's own app with the account's color, or a letter when there is no such app.
@@ -22,6 +12,8 @@ struct AccountIcon: View {
     let account: Account
     let color: AccountColor
     let appPath: String?
+    /// The app's own icon already shows the color.
+    var isMarked = false
     let isDemo: Bool
 
     var body: some View {
@@ -30,18 +22,20 @@ struct AccountIcon: View {
                 .resizable()
                 .frame(width: 26, height: 26)
                 .overlay(alignment: .bottomTrailing) {
-                    Circle()
-                        .fill(color.color)
-                        .strokeBorder(.white, lineWidth: 1.5)
-                        .frame(width: 11, height: 11)
-                        .offset(x: 2, y: 1)
+                    if !isMarked {
+                        Circle()
+                            .fill(color.color)
+                            .strokeBorder(.white, lineWidth: 1.5)
+                            .frame(width: 11, height: 11)
+                            .offset(x: 2, y: 1)
+                    }
                 }
         } else {
             Text(account.name.prefix(1).uppercased())
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 26, height: 26)
-                .background(color.color.mix(black: 0.25), in: .rect(cornerRadius: 7))
+                .background(Color(nsColor: color.badgeColor), in: .rect(cornerRadius: 7))
         }
     }
 }
@@ -51,14 +45,7 @@ extension AccountIcon {
     init(_ account: Account, in directory: AccountDirectory, isDemo: Bool) {
         self.init(
             account: account, color: directory.color(of: account.id), appPath: directory.appPath(of: account.id),
-            isDemo: isDemo)
-    }
-}
-
-extension Color {
-    /// A darker color, so that white text on it is readable.
-    fileprivate func mix(black: Double) -> Color {
-        Color(nsColor: NSColor(self).blended(withFraction: black, of: .black) ?? NSColor(self))
+            isMarked: directory.ownCopy(of: account.id)?.icon != nil, isDemo: isDemo)
     }
 }
 
@@ -85,6 +72,8 @@ struct PanelView: View {
 
     let directory: AccountDirectory
     let receiver: LinkReceiver
+    /// Accounts whose copy runs with the wrong folders.
+    var uncorrected: Set<AccountID> = []
     let lastResult: String?
     let isDemo: Bool
     let actions: Actions
@@ -114,6 +103,16 @@ struct PanelView: View {
                     state: state(of: account), isOpen: directory.openAccounts[account.id] != nil, actions: actions)
             }
             .padding(.horizontal, 6)
+            ForEach(directory.accounts.filter { uncorrected.contains($0.id) }) { account in
+                Label(
+                    "\(account.name) was opened without its folders. Click it to open it correctly.",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14)
+                .padding(.top, 4)
+            }
 
             Divider().padding(.vertical, 6)
 
@@ -151,6 +150,7 @@ struct PanelView: View {
     }
 
     private func state(of account: Account) -> String {
+        if uncorrected.contains(account.id) { return "Wrong account" }
         if directory.front == account.id { return "In front" }
         return directory.openAccounts[account.id] == nil ? "Closed" : "Open"
     }

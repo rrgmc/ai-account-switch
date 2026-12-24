@@ -11,12 +11,23 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
     public var colors: [String: AccountColor] = [:]
     public var rules = LinkRules()
     public var links = LinkReceiving()
+    /// The copies that we made, by account ID.
+    public var copies: [String: OwnCopy] = [:]
+    /// The user has seen the setup, or closed it.
+    public var isSetUp = false
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
         case appPaths = "app_paths"
-        case colors, rules, links
+        case colors, rules, links, copies
+        case isSetUp = "set_up"
+    }
+
+    /// Nil for a value that can't be read.
+    private struct Readable<Value: Decodable>: Decodable {
+        let value: Value?
+        init(from decoder: any Decoder) throws { value = try? Value(from: decoder) }
     }
 
     public init(from decoder: any Decoder) throws {
@@ -27,6 +38,9 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
         colors = (colorNames ?? [:]).compactMapValues(AccountColor.init)
         rules = (try? values.decodeIfPresent(LinkRules.self, forKey: .rules)) ?? LinkRules()
         links = (try? values.decodeIfPresent(LinkReceiving.self, forKey: .links)) ?? LinkReceiving()
+        let saved = try? values.decodeIfPresent([String: Readable<OwnCopy>].self, forKey: .copies)
+        copies = (saved ?? [:]).compactMapValues(\.value)
+        isSetUp = (try? values.decodeIfPresent(Bool.self, forKey: .isSetUp)) ?? false
     }
 }
 
@@ -91,6 +105,8 @@ public final class SettingsStore {
     @ObservationIgnored private var isLocked = false
 
     init(file: SettingsFile) { self.file = file }
+
+    var folder: String { file.url.deletingLastPathComponent().path }
 
     func load() throws {
         value = try file.read()

@@ -1,7 +1,13 @@
 import Observation
 
-/// A short message about one link.
+/// A short message about one link, or about one account.
 public struct LinkMessage: Equatable, Sendable, Identifiable {
+    /// The same for all messages about one thing.
+    public enum ID: Hashable, Sendable {
+        case link(Int)
+        case account(Account.Key)
+    }
+
     public enum Lifetime: Equatable, Sendable {
         case brief
         /// Until another message about the same link replaces it.
@@ -9,13 +15,12 @@ public struct LinkMessage: Equatable, Sendable, Identifiable {
         case untilClosed
     }
 
-    /// The same for all messages about one link.
-    public let id: Int
+    public let id: ID
     public let title: String
     public var detail: String?
     public let lifetime: Lifetime
 
-    public init(id: Int, title: String, detail: String? = nil, lifetime: Lifetime) {
+    public init(id: ID, title: String, detail: String? = nil, lifetime: Lifetime) {
         self.id = id
         self.title = title
         self.detail = detail
@@ -43,6 +48,8 @@ public final class LinkCoordinator {
     @ObservationIgnored private let directory: AccountDirectory
     @ObservationIgnored private let runtime: any AccountRuntime
     @ObservationIgnored private let sessions: any SessionFinding
+    @ObservationIgnored private let opener: AccountOpener
+    @ObservationIgnored private let corrector: StartCorrector
     @ObservationIgnored private let log: (String) -> Void
     @ObservationIgnored public weak var presenter: (any LinkPresenter)?
 
@@ -50,7 +57,6 @@ public final class LinkCoordinator {
     /// The links that ask, oldest first. The chooser is about the first one.
     @ObservationIgnored private var questions: [Job] = []
     @ObservationIgnored private var chooser: ChooserModel?
-    @ObservationIgnored private var starts: [AccountID: Start] = [:]
     @ObservationIgnored private var deliveries: [AccountID: Task<Void, Never>] = [:]
     @ObservationIgnored private var nextMessageID = -1
     @ObservationIgnored private var isStopped = false
@@ -82,18 +88,14 @@ public final class LinkCoordinator {
         }
     }
 
-    /// An account that we are opening. A link and a click can wait for the same start.
-    private struct Start {
-        let opened: Task<ProcessIdentity, any Error>
-        let ready: Task<ProcessIdentity, any Error>
-    }
-
     public init(
-        directory: AccountDirectory, runtime: any AccountRuntime, sessions: any SessionFinding = SessionFolders(),
-        log: @escaping (String) -> Void
+        directory: AccountDirectory, runtime: any AccountRuntime, opener: AccountOpener, corrector: StartCorrector,
+        sessions: any SessionFinding = SessionFolders(), log: @escaping (String) -> Void
     ) {
         self.directory = directory
         self.runtime = runtime
+        self.opener = opener
+        self.corrector = corrector
         self.sessions = sessions
         self.log = log
     }
@@ -147,6 +149,11 @@ public final class LinkCoordinator {
         let job = Job(id: nextMessageID, source: .click, label: "account")
         nextMessageID -= 1
         directory.refresh()
+        // Its copy runs with the wrong folders, and the user asks for the account.
+        if let wrong = directory.wrongProcess(of: account), let account = directory.account(account) {
+            Task { await corrector.correct(wrong, of: account) }
+            return
+        }
         deliver(job, to: account)
     }
 
@@ -270,12 +277,12 @@ public final class LinkCoordinator {
             guard !isStopped else { return }
             // Opening and asking take time. Check that this is still the account's process.
             directory.refresh()
-            guard openProcess(of: account) == process else { throw DeliveryFailure.notRunning }
+            guard opener.openProcess(of: account) == process else { throw DeliveryFailure.notRunning }
             try runtime.send(link, to: process)
             runtime.bringForward(process)
             if let current = directory.current(account) { directory.gotLink(current.id) }
             presenter?.show(message: LinkMessage(
-                id: job.id, title: "Sent to \(account.name)",
+                id: .link(job.id), title: "Sent to \(account.name)",
                 detail: job.savedRule.map { "Saved for \($0.nameInSentence). You can change this in Settings." },
                 lifetime: .brief))
             finish(job, "sent to", account)
@@ -286,20 +293,15 @@ public final class LinkCoordinator {
         }
     }
 
-    /// Finds the account by its folder, because its ID can change while a link waits.
-    private func openProcess(of account: Account) -> ProcessIdentity? {
-        directory.current(account).flatMap { directory.openAccounts[$0.id] }
-    }
-
     private func show(_ account: Account, for job: Job) async {
-        if let process = openProcess(of: account) {
+        if let process = opener.openProcess(of: account) {
             runtime.bringForward(process)
             return finish(job, "opened", account)
         }
         do {
             showOpening(account, for: job)
-            _ = try await start(account).opened.value
-            presenter?.removeMessage(job.id)
+            _ = try await opener.start(account).opened.value
+            presenter?.removeMessage(.link(job.id))
             finish(job, "opened", account)
         } catch {
             report(error, title: "\(account.name) didn't open", account: account, for: job)
@@ -309,39 +311,14 @@ public final class LinkCoordinator {
 
     private func readyProcess(of account: Account, for job: Job) async throws -> ProcessIdentity {
         // A process that we are still opening is already visible, but it isn't ready.
-        if starts[account.id] == nil, let process = openProcess(of: account) { return process }
+        if !opener.isStarting(account), let process = opener.openProcess(of: account) { return process }
         showOpening(account, for: job)
-        return try await start(account).ready.value
+        return try await opener.start(account).ready.value
     }
 
     private func showOpening(_ account: Account, for job: Job) {
         presenter?.show(message: LinkMessage(
-            id: job.id, title: "Opening \(account.name)…", lifetime: .untilReplaced))
-    }
-
-    private func start(_ account: Account) -> Start {
-        if let start = starts[account.id] { return start }
-        let opened = Task { try await self.open(account) }
-        let ready = Task {
-            defer { self.starts[account.id] = nil }
-            let process = try await opened.value
-            try await self.runtime.waitUntilReady(process)
-            return process
-        }
-        let start = Start(opened: opened, ready: ready)
-        starts[account.id] = start
-        return start
-    }
-
-    private func open(_ account: Account) async throws(DeliveryFailure) -> ProcessIdentity {
-        guard let app = directory.catalog.app(id: account.app), let current = directory.current(account),
-              let path = directory.appPath(of: current.id)
-        else { throw .appMissing }
-        let settings = LaunchSettings(account: account, app: app, catalog: directory.catalog)
-        try await runtime.open(path, app: app, settings: settings)
-        directory.refresh()
-        guard let process = openProcess(of: account) else { throw .didNotOpen }
-        return process
+            id: .link(job.id), title: "Opening \(account.name)…", lifetime: .untilReplaced))
     }
 
     private func allowControl(
@@ -351,7 +328,7 @@ public final class LinkCoordinator {
         if permission == .notAsked {
             let app = directory.catalog.app(id: account.app)?.name ?? account.app
             presenter?.show(message: LinkMessage(
-                id: job.id, title: "macOS asks for permission",
+                id: .link(job.id), title: "macOS asks for permission",
                 detail: "AI Account Switch needs to control \(app) to give it the link.",
                 lifetime: .untilReplaced))
             permission = await runtime.permission(for: process, ask: true)
@@ -363,7 +340,7 @@ public final class LinkCoordinator {
 
     private func finishRefused(_ job: Job, _ refusal: Refusal) {
         let (title, detail) = refusal.explanation
-        presenter?.show(message: LinkMessage(id: job.id, title: title, detail: detail, lifetime: .untilClosed))
+        presenter?.show(message: LinkMessage(id: .link(job.id), title: title, detail: detail, lifetime: .untilClosed))
         finish(job, "refused")
     }
 
@@ -372,7 +349,7 @@ public final class LinkCoordinator {
         let failure = error as? DeliveryFailure ?? .notSent(0)
         let app = directory.catalog.app(id: account.app)?.name ?? account.app
         presenter?.show(message: LinkMessage(
-            id: job.id, title: title, detail: failure.explanation(app: app), lifetime: .untilClosed))
+            id: .link(job.id), title: title, detail: failure.explanation(app: app), lifetime: .untilClosed))
         log("Failed: \(failure)")
     }
 
@@ -386,15 +363,17 @@ public final class LinkCoordinator {
 }
 
 extension DeliveryFailure {
-    func explanation(app: String) -> String {
+    public func explanation(app: String) -> String {
         switch self {
-        case .appMissing: "Its copy of \(app) isn't there any more. Open the account yourself once."
+        case .appMissing: "Its copy of \(app) isn't there any more. Give the account a new one in Settings."
         case .didNotOpen: "\(app) didn't start with this account's folders."
         case .notReady: "\(app) took too long to start."
         case .notRunning: "\(app) closed before the link was sent."
         case .permissionDenied:
             "Allow AI Account Switch to control \(app) in System Settings, "
                 + "Privacy & Security, Automation. Then open the link again."
+        case .didNotQuit:
+            "\(app) is still open with the wrong folders. Quit it yourself, and then open the account again."
         case .notSent(let code): "macOS didn't send the link (error \(code))."
         }
     }

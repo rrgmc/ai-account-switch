@@ -9,6 +9,17 @@ enum DemoData {
 
     static func appPath(_ name: String) -> String { "/Invented/\(name).app" }
 
+    /// "Work" has a copy of ours, and "Client" is opened from another tool's copy.
+    static let workCopy = InventedCopies.folder + "/Claude Work.app"
+
+    static func appPath(of account: Account) -> String {
+        switch account.id.text {
+        case "personal": appPath("Claude")
+        case "work": workCopy
+        default: appPath("Other Tool/Claude \(account.name)")
+        }
+    }
+
     static func accounts(_ catalog: AppCatalog) -> [Account] {
         let claude = catalog.apps[0]
         func account(_ id: String, _ name: String) -> Account {
@@ -28,9 +39,11 @@ enum DemoData {
         // The accounts start anew, and the other settings stay, so that a restart can be tested.
         var settings = (try? SettingsFile(folder: folder).read()) ?? PrivateSettings()
         settings.appPaths = [:]
-        for account in accounts {
-            let name = account.id.text == "personal" ? "Claude" : "Claude \(account.name)"
-            settings.appPaths[account.id.text] = target?.path ?? appPath(name)
+        for account in accounts { settings.appPaths[account.id.text] = target?.path ?? appPath(of: account) }
+        if target == nil {
+            let work = AccountID("work")!
+            let icon = CopyIcon(color: settings.colors[work.text] ?? AccountColor(for: work), name: "Work")
+            settings.copies = [work.text: OwnCopy(path: workCopy, icon: icon)]
         }
         try SettingsFile(folder: folder).write(settings)
         try AccountsFile(folder: folder).write(accounts)
@@ -43,6 +56,7 @@ final class InventedRuntime: AccountRuntime {
     var onChange: (() -> Void)?
     var onBrowserForward: ((Int32) -> Void)?
     private(set) var frontProcess: Int32?
+    var permission = ControlPermission.granted
     private var running: [ObservedProcess] = []
     private let catalog: AppCatalog
     // Real process IDs are positive.
@@ -51,8 +65,8 @@ final class InventedRuntime: AccountRuntime {
     init(catalog: AppCatalog) {
         self.catalog = catalog
         for account in DemoData.accounts(catalog).prefix(2) {
-            let name = account.id.text == "personal" ? "Claude" : "Claude \(account.name)"
-            start(DemoData.appPath(name), LaunchSettings(account: account, app: catalog.apps[0], catalog: catalog))
+            let settings = LaunchSettings(account: account, app: catalog.apps[0], catalog: catalog)
+            start(DemoData.appPath(of: account), settings)
         }
     }
 
@@ -68,7 +82,7 @@ final class InventedRuntime: AccountRuntime {
         try? await Task.sleep(for: .seconds(1))
     }
 
-    func permission(for process: ProcessIdentity, ask: Bool) async -> ControlPermission { .granted }
+    func permission(for process: ProcessIdentity, ask: Bool) async -> ControlPermission { permission }
     func send(_ link: RawLink, to process: ProcessIdentity) throws(DeliveryFailure) {}
 
     func bringForward(_ process: ProcessIdentity) {
@@ -79,6 +93,11 @@ final class InventedRuntime: AccountRuntime {
     func quit(_ process: ProcessIdentity) {
         running.removeAll { $0.pid == process.pid }
         onChange?()
+    }
+
+    func stop(_ process: ProcessIdentity) async -> Bool {
+        quit(process)
+        return true
     }
 
     private func start(_ appPath: String, _ settings: LaunchSettings) {
@@ -109,4 +128,41 @@ final class InventedDefaultApps: DefaultAppSystem {
     func app(at path: String) -> LinkApp? { path == Self.otherTool.path ? Self.otherTool : nil }
     func app(bundleID: String) -> LinkApp? { bundleID == Self.otherTool.bundleID ? Self.otherTool : nil }
     func wait(_ time: Duration) async { try? await Task.sleep(for: time) }
+}
+
+/// Copies that exist only in memory.
+@MainActor
+final class InventedCopies: CopyStore {
+    nonisolated static let folder = "/Invented/" + AppCopies.folderName
+    var prepareProblem: CopyProblem?
+    var refusesIcon = false
+    var isOriginalNewer = false
+    var copyTime: Duration = .seconds(1)
+    var paths: Set<String> = [DemoData.workCopy]
+    private var icons: Set<String> = [DemoData.workCopy]
+
+    func isOurs(_ path: String) -> Bool { path.hasPrefix(Self.folder + "/") }
+    func exists(_ path: String) -> Bool { paths.contains(path) }
+    func hasIcon(_ path: String) -> Bool { icons.contains(path) }
+    func isOriginalNewer(than path: String, app: SupportedApp) -> Bool { isOriginalNewer }
+    func freePath(for name: String, app: SupportedApp) -> String { "\(Self.folder)/\(app.name) \(name).app" }
+
+    func prepare(_ app: SupportedApp, icon: CopyIcon) async throws(CopyProblem) -> PreparedCopy {
+        try? await Task.sleep(for: copyTime)
+        if let prepareProblem { throw prepareProblem }
+        return PreparedCopy(path: "", hasIcon: !refusesIcon)
+    }
+
+    func install(_ copy: PreparedCopy, at path: String) throws(CopyProblem) {
+        paths.insert(path)
+        if copy.hasIcon { icons.insert(path) }
+    }
+
+    func discard(_ copy: PreparedCopy) {}
+    func setIcon(_ icon: CopyIcon, of path: String, app: SupportedApp) -> Bool {
+        if !refusesIcon { icons.insert(path) }
+        return !refusesIcon
+    }
+    func moveToTrash(_ path: String) throws(CopyProblem) { paths.remove(path) }
+    func removeLeftovers() {}
 }

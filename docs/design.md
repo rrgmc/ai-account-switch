@@ -2,7 +2,7 @@
 
 AI Account Switch is a macOS menu bar app for people who use several Claude desktop accounts on one Mac. It gives each account its own Claude app, and it sends each link to the right account.
 
-This document says what we will build. [Lessons learned](lessons-learned.md) says how Claude, Juggler and MultiClaude behave, and how sure we are of each fact. Stages 1 and 2 are built, except for their tests with a real Claude. The later stages aren't built yet.
+This document says what we will build. [Lessons learned](lessons-learned.md) says how Claude, Juggler and MultiClaude behave, and how sure we are of each fact. Stages 1 to 3 are built, except for their tests with a real Claude. Stage 4 isn't built yet.
 
 ## Decisions
 
@@ -176,6 +176,8 @@ This decision is a function without side effects. Its input is the link's group,
 
 Each account except the default one has a copy of `Claude.app`, made with `clonefile`. Its icon is a Finder custom icon. Nothing inside the copy changes, so Anthropic's signature stays valid.
 
+The copies are in `~/Applications/AI Account Switch`, with names such as `Claude Work.app`. The user can find them there with Finder and Spotlight. A copy in any other place belongs to another tool, and we never change or correct it. Renaming an account doesn't rename its copy, so that its icon can stay in the Dock.
+
 ### Correcting a start from the Dock
 
 The Dock can't tell a copy which folders to use, so the copy opens the default account's data. The same happens when Claude restarts itself after an update. Our app corrects this:
@@ -189,12 +191,16 @@ Rules:
 - If the arguments can't be read, do nothing. That isn't proof of a wrong start.
 - After two corrections of one account within a minute, stop and tell the user.
 - Never correct a copy that another tool made. Juggler corrects its own.
+- Quit it as the user would, and never by force. If it still runs after 15 seconds, say so.
+- Don't quit a wrong start that is more than two minutes old, because the user may be working in it. Say so, and correct it when the user clicks the account.
 
 This works only while our app is running, so the app offers to start at login. We chose this over a separate launcher app, which would show a second Dock icon while the account is open.
 
 ### Updates of Claude
 
 When the original `Claude.app` is newer than a closed copy, make the copy again and set its icon. Never replace a copy that is running.
+
+We look 10 seconds after an account closes, and again just before one opens. The new copy is made under a temporary name, and then changes places with the old one in one step. When this fails, the account opens from the old copy.
 
 ## Screens
 
@@ -230,9 +236,9 @@ After a choice, a small message says what happened:
 
 ### Settings window
 
-- **Accounts:** name, ID, color, Dock icon and both folders of each account, with buttons to copy its account link and show its folders. Creating accounts and changing icons come in stage 3.
+- **Accounts:** name, ID, color, Dock icon and both folders of each account, with buttons to copy its account link and show its folders. The page also creates and removes accounts. Removing one moves our own copy to the Trash and never touches the folders.
 - **Links:** which app receives the Claude links, and the rule of each group.
-- **General:** start at login, and check for updates. Turning off start at login warns that Dock icons may then open the wrong account.
+- **General:** start at login, permission to control Claude, and check for updates. Turning off start at login warns that Dock icons may then open the wrong account.
 
 ### First-run setup
 
@@ -321,18 +327,31 @@ Test:
 
 Create accounts and copies, set icons, correct starts from the Dock, refresh copies after Claude updates, and take over accounts from Juggler. The first public release follows.
 
+Built, and tested with invented accounts, a stand-in app and small signed apps:
+
+- Creating accounts. The ID and the folders follow the name until the user edits them. We refuse a folder that another account uses, and one inside or around it. A failure leaves no account and no copy.
+- Making, refreshing and marking the copies. We check the signature of each new copy before we use it. When macOS refuses the icon, the account still gets its copy, and the Accounts page says what to do.
+- Making a deleted copy again, just before its account opens.
+- Correcting starts from the Dock. With the stand-in, the wrong window was visible for 29 to 82 ms, and the right one appeared about 0.3 seconds later, or 0.5 seconds when the copy was also refreshed. Claude is larger, so expect more.
+- Taking over an account. This is for any account that opens from an app we didn't make, and only while the account is closed.
+- Removing an account, except the default one, because the original Claude would add it again.
+- The General page and the first-run setup. Closing the setup skips the other steps.
+- [Sparkle](https://sparkle-project.org) 2.11.1. A build without a feed address and a public key never starts it. Automatic checks are on by default in a build that has both.
+
+The login item, the App Management permission and an update with Sparkle aren't tested yet.
+
 Test:
 
 - [ ] A start from the Dock is corrected. Note how long the wrong account is visible, both while the default account is open and while it is closed.
 - [ ] Claude updates itself while an account is open, and the account comes back with its folders and icon.
 - [ ] An account taken over from Juggler keeps its sign-in, connectors and Claude Code sessions.
-- [ ] `codesign --verify` passes on each copy.
-- [ ] A disk that isn't APFS gives a clear message.
+- [ ] `codesign --verify` passes on each copy. It passes for copies of the stand-in.
+- [x] A disk that isn't APFS gives a clear message. Tested with an HFS+ disk image.
 
 Before the release:
 
 - [ ] Check Anthropic's terms on using several accounts, and its rules on using its name. Describe the app as unofficial.
-- [ ] Credit MultiClaude and Juggler in the README.
+- [x] Credit MultiClaude and Juggler in the README.
 
 ### 4. ChatGPT
 
@@ -346,8 +365,8 @@ Test:
 
 ## Open points
 
-- **Focus:** a floating chooser that doesn't bring our other windows forward may not be allowed to pass the focus to Claude. The code of stage 1 activates our app first, and then passes the focus on. This isn't tested yet.
+- **Focus:** a floating chooser that doesn't bring our other windows forward may not be allowed to pass the focus to Claude. The code of stage 1 activates our app first, and then passes the focus on. With the stand-in this works, and the settings and the setup stay behind the app that the user came from. It isn't tested with Claude.
 - **Finding a session's account:** Claude Code lists running sessions in `sessions/<pid>.json` in its code folder, with the IDs that the links use. This format isn't documented, and stage 2 hasn't been tried with real files. We ask about sessions that aren't running.
 - **What counts as a browser:** some terminals and automation tools can open `https` links too. Switching from Claude to one of them can therefore change the account that is preselected for a sign-in.
 - **Juggler taking the links back:** we don't know whether it does this while both apps run.
-- **"Keep in Dock":** a button that adds an account's icon to the Dock was suggested, and isn't decided.
+- **"Keep in Dock":** a button that adds an account's icon to the Dock was suggested, and isn't decided. The Accounts page explains how to do it by hand.

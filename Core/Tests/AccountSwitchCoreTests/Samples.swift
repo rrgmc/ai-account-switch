@@ -33,7 +33,25 @@ final class TemporaryFolder {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
 
-    deinit { try? FileManager.default.removeItem(at: url) }
+    deinit {
+        unregisterApps()
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    /// macOS remembers each app that a test makes, also when it is gone.
+    private func unregisterApps() {
+        let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil)
+        let apps = (files?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "app" }
+        guard !apps.isEmpty else { return }
+        let process = Process()
+        process.executableURL = URL(filePath: "/System/Library/Frameworks/CoreServices.framework/Frameworks/"
+            + "LaunchServices.framework/Support/lsregister")
+        process.arguments = ["-u"] + apps.map(\.path)
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return }
+        process.waitUntilExit()
+    }
 }
 
 func details(

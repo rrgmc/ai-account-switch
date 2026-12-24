@@ -2,17 +2,39 @@ import AccountSwitchCore
 import AppKit
 import SwiftUI
 
+/// The settings that don't belong to one account or to the links.
+@MainActor
+struct GeneralSettings {
+    let login: StartAtLogin
+    let control: ControlAccess
+    let updates: Updates
+
+    func check() {
+        login.check()
+        Task { await control.check() }
+    }
+}
+
 /// The settings window. Only the panel opens it, never a link.
 @MainActor
 final class SettingsWindowController {
-    /// The pages, in the order of their tabs. A page for the general settings can follow.
+    /// The pages, in the order of their tabs.
     enum Page: Int, CaseIterable {
-        case links, accounts
+        case accounts, links, general
+
+        init(_ page: LaunchOptions.SettingsPage) {
+            self = switch page {
+            case .accounts: .accounts
+            case .links: .links
+            case .general: .general
+            }
+        }
 
         var title: String {
             switch self {
             case .links: "Links"
             case .accounts: "Accounts"
+            case .general: "General"
             }
         }
 
@@ -20,11 +42,13 @@ final class SettingsWindowController {
             switch self {
             case .links: "link"
             case .accounts: "person.2"
+            case .general: "gearshape"
             }
         }
     }
 
     private let receiver: LinkReceiver
+    private let general: GeneralSettings
     private let selection = AccountSelection()
     private let tabs = NSTabViewController()
     private lazy var window: NSWindow = {
@@ -38,16 +62,19 @@ final class SettingsWindowController {
     }()
 
     init(
-        directory: AccountDirectory, receiver: LinkReceiver, isDemo: Bool, accountsChanged: @escaping () -> Void = {}
+        directory: AccountDirectory, receiver: LinkReceiver, manager: AccountManager, general: GeneralSettings,
+        isDemo: Bool, actions: AccountsPage.Actions = .init(), showSetup: @escaping () -> Void = {}
     ) {
         self.receiver = receiver
+        self.general = general
         tabs.tabStyle = .toolbar
         for page in Page.allCases {
             let view = switch page {
             case .links: AnyView(LinksPage(directory: directory, receiver: receiver))
             case .accounts:
                 AnyView(AccountsPage(
-                    directory: directory, selection: selection, isDemo: isDemo, accountsChanged: accountsChanged))
+                    directory: directory, manager: manager, selection: selection, isDemo: isDemo, actions: actions))
+            case .general: AnyView(GeneralPage(settings: general, isDemo: isDemo, showSetup: showSetup))
             }
             let controller = NSHostingController(rootView: view)
             controller.sizingOptions = .preferredContentSize
@@ -60,13 +87,14 @@ final class SettingsWindowController {
     }
 
     func show(account: AccountID?) {
-        if let account { selection.id = account }
+        if let account { selection.select(account) }
         show(page: account == nil ? nil : .accounts)
     }
 
     /// Without a page, the last one stays selected.
     func show(page: Page?) {
         receiver.check()
+        general.check()
         if let page { tabs.selectedTabViewItemIndex = page.rawValue }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -83,6 +111,16 @@ final class SettingsWindowController {
 @MainActor @Observable
 final class AccountSelection {
     var id: AccountID?
+    /// The values of a new account, while the page asks for them.
+    var draft: AccountDraft?
+    /// The account that was just created, until the user goes elsewhere.
+    var created: AccountID?
+
+    func select(_ account: AccountID?) {
+        id = account
+        draft = nil
+        created = nil
+    }
 }
 
 extension NSMenu {
