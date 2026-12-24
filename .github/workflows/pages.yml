@@ -23,6 +23,8 @@ concurrency:
 
 jobs:
   build:
+    # CI_PAUSED pauses every workflow that starts by itself, apart from releases.
+    if: vars.CI_PAUSED != 'on' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

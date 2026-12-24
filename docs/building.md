@@ -71,9 +71,13 @@ python3 -m http.server --directory build/site
 
 A push to `master` that changes the site, the icon or a screenshot starts the [Pages workflow](../.github/workflows/pages.yml), which publishes it.
 
+## Continuous integration
+
+The [CI workflow](../.github/workflows/ci.yml) tests `Core` and builds the app on macOS for each pull request that changes code. On `master`, and for a change to the workflows or the release's build, it also makes the test disk image. The branch `master` takes only pull requests whose check `CI result` passed.
+
 ## Release
 
-A tag `vX.Y.Z` on `master` starts the [release workflow](../.github/workflows/release.yml). It tests and builds the app for Apple silicon and Intel, signs it, has Apple notarize it, and publishes the disk image on GitHub. The tag is the version.
+A tag `vX.Y.Z` on `master` starts the [release workflow](../.github/workflows/release.yml). It runs the whole CI, tests and builds the app for Apple silicon and Intel, signs it, has Apple notarize it, and publishes the disk image on GitHub. The tag is the version.
 
 To make a disk image on your Mac without a certificate, use `--test`. It is signed ad hoc, which means without an identity. It isn't notarized, and it declares the test links:
 

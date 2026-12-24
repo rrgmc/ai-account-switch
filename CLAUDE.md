@@ -45,6 +45,7 @@ bash scripts/release-macos.sh 0.1.0 --test
 - `App/Assets.xcassets`: the menu bar icon, which repeats the symbols of the app icon. Change both together.
 - `icon/ai-account-switch-256.png` and `docs/screenshots`: pictures of the app icon and of the demo's windows. The README shows them, and rrapps finds the icon by its name. After a change to an icon or a window, make them again as `docs/building.md` says.
 - `site`: the website at https://rrgmc.github.io/ai-account-switch/. `.github/workflows/pages.yml` publishes it from `master`. Keep what it says in step with the README.
+- `.github/workflows/ci.yml`: tests and builds on macOS for a pull request. Its `ignore` and `full-paths` say which files need which jobs. Update them when you add a folder. It must build only with the test schemes.
 - `scripts/release-macos.sh`: tests, builds, signs and notarizes the disk image. A tag `vX.Y.Z` starts `.github/workflows/release.yml`, which runs it and publishes the GitHub release. The tag is the version. Without `--test`, the build declares `claude` and `codex`, so leave that to the workflow.
 - The module `UpdateCheck` comes from [personal-ai-shared](https://github.com/RangelReale/personal-ai-shared) by tag, in `Core/Package.swift` and `App/project.yml`. Change its behaviour there. `Updates` in `Core` holds what is specific to this app.
 - `changelog.d`: one fragment for each change that users notice. Don't edit `CHANGELOG.md`.
