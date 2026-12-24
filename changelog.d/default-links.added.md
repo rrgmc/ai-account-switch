@@ -1,1 +1,0 @@
-- Choose your default account in the Accounts settings. Account links with `default` go to it, as well as links with its own ID. Until you choose one, it is the account of the original Claude app. Only the default account can get the ID `default`.

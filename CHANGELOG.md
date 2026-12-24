@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-24
+
+### Added
+
+- Choose your default account in the Accounts settings. Account links with `default` go to it, as well as links with its own ID. Until you choose one, it is the account of the original Claude app. Only the default account can get the ID `default`.
+
 ## [0.3.0] - 2026-12-24
 
 ### Changed
