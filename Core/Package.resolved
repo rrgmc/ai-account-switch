@@ -1,0 +1,15 @@
+{
+  "originHash" : "838ba1acc87e494b018372754f2026e1d54d21340820e9fa4c25528d6213b24a",
+  "pins" : [
+    {
+      "identity" : "personal-ai-shared",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/RangelReale/personal-ai-shared",
+      "state" : {
+        "revision" : "f335e64ca166caa591d59a1fe8a37fe7b516992c",
+        "version" : "0.4.0"
+      }
+    }
+  ],
+  "version" : 3
+}
