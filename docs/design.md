@@ -303,7 +303,7 @@ Test:
 
 - [ ] A link delivered to a real Claude opens the right session. Note what macOS asks. Links open the right session. We still have to note the text of the permission prompt.
 - [x] Links from a browser, from Terminal and from a Qt app arrive unchanged. Claude showed the text of a link from Chrome with encoded characters correctly. Session links from High Raven, a Qt app, opened a session of each account in the right one.
-- [ ] A link to a closed account arrives. Measure how long Claude needs to be ready, and look for a better signal than a fixed wait. Half a second after macOS reported the start, Claude opened without the text of a "new chat" link. With 3 seconds, a new chat opened, but that link had no text, so test it again with one.
+- [x] A link to a closed account arrives. Measure how long Claude needs to be ready, and look for a better signal than a fixed wait. Half a second after macOS reported the start, Claude opened without the text of a "new chat" link. With 3 seconds, the text arrived. We found no better signal.
 - [x] The account comes forward from another Space. macOS switched to its Space.
 - [x] Links with a made-up code leave no trace of the code in the log. A cancelled sign-in link left none in the system log or in our data folder, and the text of a delivered link wasn't in our app's log.
 

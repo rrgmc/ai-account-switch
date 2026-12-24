@@ -132,7 +132,7 @@ The host and first part of the path say what a link is for. (Code)
 | `claude://claude.ai/mcp-auth-callback` | Connector sign-in | Finish connecting a connector |
 | `claude://login/google-auth`, `claude://claude.ai/magic-link`, `claude://claude.ai/sso-callback` | Account sign-in | Finish signing in |
 | `claude://claude.ai/chat`, `claude://claude.ai/project` | Open a chat or project | Open a chat, Open a project |
-| `claude://claude.ai/new` | New chat. `?q=` fills in the message without sending it, and Claude warns about it (Tested) | Start a new chat |
+| `claude://claude.ai/new` | New chat. `?q=` fills in the message without sending it, and Claude warns about it. Claude adds the text below a draft that is already there (Tested) | Start a new chat |
 | `claude://claude.ai/epitaxy`, `claude://claude.ai/code`, `claude://code`, `claude://resume` | Claude Code session | Open a Claude Code session |
 | `claude://cowork` | Cowork task or shared artifact | Open in Cowork |
 | Anything else | Unknown | Open a Claude link |
@@ -184,7 +184,7 @@ Return accepts, Escape cancels, and the arrow keys or number keys choose. Custom
 
 - **Cancel drops the link.** Never fall back to another account.
 - **Closed account:** open it, wait until it is ready, then deliver. MultiClaude's fork checks every half second for up to 30 seconds, then waits 3 more. A link that arrives too early is partly lost:
-  - Half a second after macOS reported the start, a "new chat" link with text opened Claude without the text. Claude's log said `navigateTo loadURL rejected`. A second link, sent 2.6 seconds later, kept its text. (Tested)
+  - Half a second after macOS reported the start, a "new chat" link with text opened Claude without the text. Claude's log said `navigateTo loadURL rejected`. A second link, sent 2.6 seconds later, kept its text. With a wait of 3 seconds, a first link kept its text too, and the log had no such line. (Tested once each)
   - From its code, we expected Claude to keep such a link until its page is ready. (Code) So a link that seems to arrive isn't proof. Test with a link whose text you can see.
   - macOS reported the start after 0.4 to 0.7 seconds, Claude's window existed after 0.5 to 1.1 seconds, and Claude accepted typing after 2.3 seconds. (Tested)
 - **Failed delivery:** say so and name the account. Don't try another one.
