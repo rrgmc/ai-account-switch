@@ -1,4 +1,9 @@
-# personal-rules: what this repository opted into.
-stage: early     # merge locally, no CI
-language: none
-features: []
+# personal-rules: what this repository opted into. /personal-rules:check audits against it, and
+# the always-on rules read `stage` to decide how work reaches master.
+version: 1.9.1
+stage: early                  # merge locally, no CI
+language: none                # Swift, which has no template. The release tag is the version
+features: [release, changelog]
+release-environment: release  # GitHub environment holding the signing secrets
+custom: []
+components: []
