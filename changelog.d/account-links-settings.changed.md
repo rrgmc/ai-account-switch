@@ -1,1 +1,0 @@
-- The Accounts settings show the account link of each account, with a button to copy it.
