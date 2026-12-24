@@ -105,7 +105,7 @@ If such a link goes to the wrong account:
 
 ### Connector sign-in
 
-With a Claude Code session open, we connected a connector of the claude.ai account twice. Each time, one link to that session arrived, and Claude added the connector to the session about a second later. (Tested) No other link arrived. We didn't see what else the link contained, because we log only its kind. We haven't tried a sign-in that starts in a chat or in Claude's settings.
+With a Claude Code session open, we connected a connector of the claude.ai account twice. Each time, a link to that session arrived, and Claude added the connector to the session about a second later. (Tested) The first time, a second link to the session followed 17 seconds later. We don't know why. No link of another kind arrived. We didn't see what else the link contained, because we log only its kind. We haven't tried a sign-in that starts in a chat or in Claude's settings.
 
 The tool servers of Claude Code plugins sign in differently. They return to an address on `localhost`, so no `claude://` link arrives and nothing needs routing. (Tested)
 
@@ -113,7 +113,7 @@ This fits what others report:
 
 - The connector's service returns to [`https://claude.ai/api/mcp/auth_callback`](https://claude.com/docs/connectors/building/authentication) in the browser, and not to the app. (Reported)
 - When Claude opens the browser, it passes the `claude://` link to return to. From Claude's settings, that was [`claude://claude.ai/settings/connectors`](https://github.com/anthropics/claude-ai-mcp/issues/38). (Reported) Our table doesn't list this link, so it counts as unknown and asks.
-- The browser must be signed in to the same Claude account as the app. Otherwise Claude shows an "Account mismatch" page with a button to switch accounts. Before February 2026, it could [connect the browser's account without a warning](https://github.com/anthropics/claude-code/issues/40915). (Reported) Our app can't see or change the browser's account.
+- The browser must be signed in to the same Claude account as the app. Otherwise Claude shows an "Account mismatch" page with a button to switch accounts, [since February 2026](https://github.com/anthropics/claude-ai-mcp/issues/38). A user still reported in March 2026 that Claude [connected the browser's account without a warning](https://github.com/anthropics/claude-code/issues/40915). (Reported) Our app can't see or change the browser's account.
 
 Claude can also finish a connector sign-in in the app, unless an administrator turns this off with [`disableConnectorSignInInApp`](https://support.claude.com/en/articles/12622667-enterprise-configuration). (Reported) The code for that setting looks for `step=finish` in links to `claude://claude.ai/mcp-auth-callback/…`. (Code) We haven't seen such a link arrive. It can carry the sign-in itself, so we always ask.
 
