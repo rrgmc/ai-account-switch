@@ -278,7 +278,7 @@ Antigravity is left out. Its sign-in may be shared by all copies of the app, and
 - **System:** macOS 14 or later, because of the call that brings another app forward.
 - **Structure:** a library holds the link parser, the kinds of link, the decision and the waiting list. It doesn't depend on AppKit, and it has unit tests. The app holds the rest.
 - **No modal dialogs** for links, because they hold up other work.
-- **Distribution:** signed with a Developer ID and notarized, outside the Mac App Store. The store's sandbox would stop us from controlling Claude and reading its arguments. A version tag starts the release workflow, which builds a disk image for Apple silicon and Intel and publishes it on GitHub. Tested so far only with an ad hoc signature, without notarization.
+- **Distribution:** signed with a Developer ID and notarized, outside the Mac App Store. The store's sandbox would stop us from controlling Claude and reading its arguments. A version tag starts the release workflow, which builds a disk image for Apple silicon and Intel and publishes it on GitHub. Tested with the prerelease 0.1.0-rc.2: Gatekeeper accepts the disk image and the app. The update feed on GitHub isn't tested yet, because a prerelease has none.
 - **Updates:** [Sparkle](https://sparkle-project.org), from the [update feed](#update-feed) of the latest release.
 - **Demo mode:** invented accounts, for screenshots and interface tests.
 
