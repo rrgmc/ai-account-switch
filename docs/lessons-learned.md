@@ -47,7 +47,7 @@ Both tools give each account its own copy of `Claude.app`, so that it can have i
 - Set the icon as a Finder custom icon. It is stored beside `Contents`, so Anthropic's signature stays valid. (Tested: `codesign --verify` passes on Juggler's copy)
 - `renamex_np` with `RENAME_SWAP` exchanges two apps in one step on APFS, so the old copy works until the new one is in place. (Tested)
 - Change nothing inside `Contents`. Even a new display name breaks the signature, and macOS then reports the app as damaged. The running app is therefore always called "Claude". (Reported)
-- macOS protects an app once it has run. Changing its icon later needs the **App Management** permission. (Tested: Juggler's log shows a refusal) macOS didn't refuse this for copies of our stand-in, which is signed ad hoc. (Tested)
+- macOS protects an app once it has run. Changing its icon later needs the **App Management** permission. (Tested: Juggler's log shows a refusal) macOS didn't refuse this for copies of our stand-in, which is signed ad hoc. (Tested) Making a copy of Claude and setting its icon before its first start needed no permission. (Tested)
 - Sign your app with a stable Developer ID. With ad hoc signing, macOS can treat each build as a new app and ask for permissions again.
 
 ### Finding the running accounts
@@ -67,7 +67,7 @@ A copy started without its arguments opens the **default** account's data under 
 
 Juggler and MultiClaude both watch for this, quit the copy and reopen it correctly. (Tested: Juggler's log shows one such repair.) The repair works only while the tool is running, so Juggler's authors advise against starting accounts from the Dock.
 
-`NSWorkspace.willLaunchApplicationNotification` comes before the app's first window, and its arguments can be read then. In our test, the wrong window was visible for less than 0.1 seconds. (Tested with a stand-in app)
+`NSWorkspace.willLaunchApplicationNotification` comes before the app's first window, and its arguments can be read then. In our test, the wrong window was visible for less than 0.1 seconds. (Tested with a stand-in app) With Claude, no wrong window was seen, because the process stopped 0.4 to 0.9 seconds after we asked it to quit. The default account stayed signed in. (Tested twice)
 
 **Idea:** offer a small launcher app for the Dock that starts the account with the right folders, even when our app isn't running. MultiClaude does this. While the account is open, the Dock then shows the running copy as a second icon. We decided against it for that reason, and correct the start instead, as Juggler does.
 
