@@ -403,7 +403,7 @@ Before the release:
 
 Later, and not a condition for the release:
 
-- [ ] Check Anthropic's terms on using several accounts, and its rules on using its name.
+- [x] Check the terms of Anthropic and OpenAI on using several accounts, and their rules on using their names. [Lessons learned](lessons-learned.md#terms-and-names) has the result.
 
 ### 4. ChatGPT
 
