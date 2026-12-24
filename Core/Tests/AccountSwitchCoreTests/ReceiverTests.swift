@@ -8,7 +8,8 @@ final class FakeDefaultApps: DefaultAppSystem {
     var onAppStart: ((String) -> Void)?
     var onActivity: (() -> Void)?
     var ownApp = LinkApp(bundleID: "com.example.own", path: "/Apps/Own.app")
-    var declared: Set<String> = ["claude"]
+    let scheme: String
+    var declared: Set<String>
     var current: LinkApp?
     var installed: [LinkApp] = []
     /// macOS doesn't make a change while this is true.
@@ -19,11 +20,16 @@ final class FakeDefaultApps: DefaultAppSystem {
     var waits: [Duration] = []
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
+    init(scheme: String = "claude") {
+        self.scheme = scheme
+        declared = [scheme]
+    }
+
     func canReceive(_ scheme: String) -> Bool { declared.contains(scheme) }
-    func defaultApp(for scheme: String) -> LinkApp? { scheme == "claude" ? current : nil }
+    func defaultApp(for scheme: String) -> LinkApp? { scheme == self.scheme ? current : nil }
 
     func setDefaultApp(_ app: LinkApp, for scheme: String) async {
-        #expect(scheme == "claude")
+        #expect(scheme == self.scheme)
         beforeChange?()
         await Task.yield()
         changes.append(app)
@@ -74,13 +80,15 @@ struct ReceiverTests {
         LinkReceiver(app: .claude, catalog: catalog, system: system, settings: try store())
     }
 
-    func saved() throws -> LinkReceiving { try SettingsFile(folder: temporary.url).read().links }
+    func saved() throws -> LinkReceiving { try SettingsFile(folder: temporary.url).read().links["claude"] ?? LinkReceiving() }
 
     func save(on: Bool, holding: Bool, previous: LinkApp?) throws {
         var settings = PrivateSettings()
-        settings.links.isOn = on
-        settings.links.isHolding = holding
-        settings.links.previousApp = previous
+        var links = LinkReceiving()
+        links.isOn = on
+        links.isHolding = holding
+        links.previousApp = previous
+        settings.links["claude"] = links
         try SettingsFile(folder: temporary.url).write(settings)
     }
 
@@ -109,7 +117,7 @@ struct ReceiverTests {
         let receiver = try receiver()
         let url = temporary.url
         var atChange: LinkReceiving?
-        system.beforeChange = { atChange = try? SettingsFile(folder: url).read().links }
+        system.beforeChange = { atChange = try? SettingsFile(folder: url).read().links["claude"] ?? LinkReceiving() }
         await receiver.turnOn()
         #expect(atChange?.previousApp == tool && atChange?.isHolding == true)
     }

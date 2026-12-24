@@ -76,8 +76,8 @@ public final class LinkCoordinator {
         /// Names the link in the log and in the last result.
         let label: String
         var clues = LinkClues()
-        /// The rule that the user saved with this link.
-        var savedRule: LinkGroup?
+        /// What the links are called for which the user saved a rule with this link.
+        var savedRule: String?
 
         var realLink: RawLink? {
             switch source {
@@ -113,10 +113,12 @@ public final class LinkCoordinator {
             return
         }
         directory.refresh()
+        let accountLink = AccountLink(link)
+        let app = directory.catalog.app(for: accountLink?.realLink ?? link)?.id
         let clues = LinkClues(
-            beforeBrowser: directory.accountBeforeBrowser, usedLast: directory.lastUsed,
+            beforeBrowser: app.flatMap(directory.accountBeforeBrowser(app:)), usedLast: app.flatMap { directory.lastUsed[$0] },
             isFromOtherApp: runtime.isOtherAppInFront)
-        if let accountLink = AccountLink(link) {
+        if let accountLink {
             let label = accountLink.realLink.map(label) ?? "account link"
             log("Received an account link: \(label)")
             handle(Job(id: entry.id, source: .accountLink(accountLink), label: label, clues: clues))
@@ -167,9 +169,10 @@ public final class LinkCoordinator {
     // MARK: Steps
 
     private func context(_ job: Job) -> DecisionContext {
-        DecisionContext(
+        let app = job.realLink.flatMap(directory.catalog.app(for:))
+        return DecisionContext(
             catalog: directory.catalog, accounts: directory.accounts, open: Set(directory.openAccounts.keys),
-            rules: directory.settings.value.rules, clues: job.clues, hasUnknownAccount: directory.hasUnknownAccount)
+            rules: directory.settings.value.rules, clues: job.clues, hasUnknownAccount: app.map { directory.appsWithUnknownAccount.contains($0.id) } ?? false)
     }
 
     private func decide(_ job: Job) -> Decision {
@@ -226,7 +229,8 @@ public final class LinkCoordinator {
                 continue
             }
             let model = ChooserModel(
-                question: question, accounts: directory.accounts, open: Set(directory.openAccounts.keys)
+                question: question, accounts: directory.accounts, open: Set(directory.openAccounts.keys),
+                catalog: directory.catalog
             ) { [weak self] answer in
                 self?.answered(answer, for: job, question)
             }
@@ -247,9 +251,11 @@ public final class LinkCoordinator {
         case .account(let account):
             var job = job
             if remembers, question.canRemember, let group = question.kind?.group,
-               let app = directory.account(account)?.app {
-                directory.setRule(.account(account), for: group, app: app)
-                if directory.settings.value.rules[app, group] == .account(account) { job.savedRule = group }
+               let app = directory.account(account).flatMap({ directory.catalog.app(id: $0.app) }) {
+                directory.setRule(.account(account), for: group, app: app.id)
+                if directory.settings.value.rules[app.id, group] == .account(account) {
+                    job.savedRule = app.name(of: group).inSentence
+                }
             }
             deliver(job, to: account)
         case .cancel:
@@ -285,7 +291,7 @@ public final class LinkCoordinator {
             if let current = directory.current(account) { directory.gotLink(current.id) }
             presenter?.show(message: LinkMessage(
                 id: .link(job.id), title: "Sent to \(account.name)",
-                detail: job.savedRule.map { "Saved for \($0.nameInSentence). You can change this in Settings." },
+                detail: job.savedRule.map { "Saved for \($0). You can change this in Settings." },
                 lifetime: .brief))
             finish(job, "sent to", account)
         } catch {
@@ -341,7 +347,8 @@ public final class LinkCoordinator {
     // MARK: Results
 
     private func finishRefused(_ job: Job, _ refusal: Refusal) {
-        let (title, detail) = refusal.explanation
+        let app = job.realLink.flatMap(directory.catalog.app(for:))?.name
+        let (title, detail) = refusal.explanation(app: app ?? directory.catalog.appNames)
         presenter?.show(message: LinkMessage(id: .link(job.id), title: title, detail: detail, lifetime: .untilClosed))
         finish(job, "refused")
     }
@@ -382,14 +389,14 @@ extension DeliveryFailure {
 }
 
 extension Refusal {
-    var explanation: (title: String, detail: String) {
+    func explanation(app: String) -> (title: String, detail: String) {
         switch self {
         case .notAnAccountLink:
             ("This link can't be read", "An account link starts with ai-account-switch://open/ and an account ID.")
         case .unsupportedLink:
             ("This link was refused", "It isn't a link of a supported app.")
         case .noAccounts:
-            ("No account is known yet", "Open Claude once, so that its account is found.")
+            ("No account is known yet", "Open \(app) once, so that its account is found.")
         }
     }
 }

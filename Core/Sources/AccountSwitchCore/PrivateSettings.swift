@@ -10,7 +10,8 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
     /// The colors that the user picked, by account ID.
     public var colors: [String: AccountColor] = [:]
     public var rules = LinkRules()
-    public var links = LinkReceiving()
+    /// Who receives the links of each app, by the app's ID.
+    public var links: [String: LinkReceiving] = [:]
     /// The copies that we made, by account ID.
     public var copies: [String: OwnCopy] = [:]
     public var updates = UpdateSettings()
@@ -21,8 +22,14 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case appPaths = "app_paths"
-        case colors, rules, links, copies, updates
+        case colors, rules, copies, updates
+        case links = "received_links"
         case isSetUp = "set_up"
+    }
+
+    private enum OldKeys: String, CodingKey {
+        /// Up to 0.3.0, only the links of Claude.
+        case claudeLinks = "links"
     }
 
     /// Nil for a value that can't be read.
@@ -38,7 +45,12 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
         let colorNames = try? values.decodeIfPresent([String: String].self, forKey: .colors)
         colors = (colorNames ?? [:]).compactMapValues(AccountColor.init)
         rules = (try? values.decodeIfPresent(LinkRules.self, forKey: .rules)) ?? LinkRules()
-        links = (try? values.decodeIfPresent(LinkReceiving.self, forKey: .links)) ?? LinkReceiving()
+        let receiving = try? values.decodeIfPresent([String: Readable<LinkReceiving>].self, forKey: .links)
+        links = (receiving ?? [:]).compactMapValues(\.value)
+        if !values.contains(.links), let old = try? decoder.container(keyedBy: OldKeys.self),
+           let claude = try? old.decodeIfPresent(LinkReceiving.self, forKey: .claudeLinks) {
+            links[SupportedApp.claude.id] = claude
+        }
         let saved = try? values.decodeIfPresent([String: Readable<OwnCopy>].self, forKey: .copies)
         copies = (saved ?? [:]).compactMapValues(\.value)
         updates = (try? values.decodeIfPresent(UpdateSettings.self, forKey: .updates)) ?? UpdateSettings()
@@ -46,7 +58,7 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
     }
 }
 
-/// What we remember about receiving the links of Claude.
+/// What we remember about receiving the links of one app.
 public struct LinkReceiving: Codable, Equatable, Sendable {
     /// The user turned it on.
     public var isOn = false

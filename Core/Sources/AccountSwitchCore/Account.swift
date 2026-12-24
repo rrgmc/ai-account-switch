@@ -33,6 +33,18 @@ public struct AccountID: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
+    /// Prefers `work-chatgpt` to `work-2` when an account of another app has the ID `work`.
+    init(name: String, app: SupportedApp, accounts: [Account]) {
+        let plain = AccountID(name: name, taken: []), taken = Set(accounts.map(\.id))
+        guard let other = accounts.first(where: { $0.id == plain }), other.app != app.id,
+              let withApp = AccountID("\(plain)-\(app.id)"), !taken.contains(withApp)
+        else {
+            self.init(name: name, taken: taken)
+            return
+        }
+        self = withApp
+    }
+
     public var description: String { text }
 
     private static func slug(_ name: String) -> String {

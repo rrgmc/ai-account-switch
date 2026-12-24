@@ -167,8 +167,10 @@ struct SavedRulesTests {
         settings.rules["claude", .sessions] = .ask
         settings.rules["other", .cowork] = .account(AccountID("work")!)
         settings.colors["work"] = .pink
-        settings.links.isOn = true
-        settings.links.previousApp = LinkApp(bundleID: "x", path: "/x.app")
+        var links = LinkReceiving()
+        links.isOn = true
+        links.previousApp = LinkApp(bundleID: "x", path: "/x.app")
+        settings.links = ["claude": links, "chatgpt": LinkReceiving()]
         #expect(try JSONDecoder().decode(PrivateSettings.self, from: JSONEncoder().encode(settings)) == settings)
         settings.rules["claude", .chats] = .automatic
         settings.rules["claude", .sessions] = .automatic
@@ -202,13 +204,29 @@ struct SavedRulesTests {
         let old = #"{"app_paths": {"work": "/Applications/Claude Work.app"}}"#
         let settings = try JSONDecoder().decode(PrivateSettings.self, from: Data(old.utf8))
         #expect(settings.appPaths == ["work": "/Applications/Claude Work.app"])
-        #expect(settings.rules == LinkRules() && settings.colors.isEmpty && settings.links == LinkReceiving())
+        #expect(settings.rules == LinkRules() && settings.colors.isEmpty && settings.links.isEmpty)
     }
 
     @Test func wrongValuesDoNotLoseTheRest() throws {
         let text = #"{"app_paths": {"a": "/a"}, "colors": {"a": "green", "b": "plaid"}, "links": {"receive": "yes"}}"#
         let settings = try JSONDecoder().decode(PrivateSettings.self, from: Data(text.utf8))
-        #expect(settings.appPaths == ["a": "/a"] && settings.colors == ["a": .green] && !settings.links.isOn)
+        #expect(settings.appPaths == ["a": "/a"] && settings.colors == ["a": .green] && settings.links.isEmpty)
+    }
+
+    /// Up to 0.3.0, the settings had only the links of Claude.
+    @Test func linksOfVersion030BecomeThoseOfClaude() throws {
+        let old = #"{"links": {"receive": true, "holding": true, "previous_app": {"bundle_id": "x", "path": "/x.app"}}}"#
+        let settings = try JSONDecoder().decode(PrivateSettings.self, from: Data(old.utf8))
+        let claude = try #require(settings.links["claude"])
+        #expect(settings.links.count == 1)
+        #expect(claude.isOn && claude.isHolding && claude.previousApp == LinkApp(bundleID: "x", path: "/x.app"))
+        #expect(try JSONDecoder().decode(PrivateSettings.self, from: JSONEncoder().encode(settings)) == settings)
+    }
+
+    @Test func oneWrongAppDoesNotLoseTheOthers() throws {
+        let text = #"{"received_links": {"claude": 5, "chatgpt": {"receive": true}}, "links": {"receive": true}}"#
+        let settings = try JSONDecoder().decode(PrivateSettings.self, from: Data(text.utf8))
+        #expect(settings.links.keys.sorted() == ["chatgpt"])
     }
 }
 

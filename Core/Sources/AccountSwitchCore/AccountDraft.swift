@@ -72,7 +72,7 @@ public final class AccountDraft {
     private func suggest() {
         let hasName = !AccountDirectory.cleanName(name).isEmpty
         if !edited.contains(.id) {
-            id = hasName ? AccountID(name: name, taken: Set(directory.accounts.map(\.id))).text : ""
+            id = hasName ? AccountID(name: name, app: app, accounts: directory.accounts).text : ""
         }
         let folders = hasName ? suggestedFolders : ("", "")
         if !edited.contains(.appFolder) { appFolder = folders.0 }
@@ -83,7 +83,8 @@ public final class AccountDraft {
     /// another tool that we don't know.
     private var suggestedFolders: (String, String) {
         let app = app
-        let base = AccountID(id) ?? AccountID(name: name, taken: [])
+        // The folder already names the app, so `Codex-Work` is enough for `work-chatgpt`.
+        let base = edited.contains(.id) ? AccountID(id) ?? AccountID(name: name, taken: []) : AccountID(name: name, taken: [])
         var suffix = base.text
         var number = 2
         while true {

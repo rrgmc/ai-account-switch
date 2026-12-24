@@ -53,7 +53,7 @@ public protocol DefaultAppSystem: AnyObject {
 /// Receives the links of one supported app, and returns them to the app that had them before.
 ///
 /// Several apps can want the links. We take them when the user asks, when we start, and for a short
-/// time after each start of Claude. At all other times we only tell the user, so two apps never take
+/// time after each start of the app. At all other times we only tell the user, so two apps never take
 /// the links from each other in a loop.
 @MainActor @Observable
 public final class LinkReceiver {
@@ -62,7 +62,7 @@ public final class LinkReceiver {
         case unavailable
         case off
         case receiving
-        /// Claude started a moment ago and took the links. We take them again soon.
+        /// The app started a moment ago and took the links. We take them again soon.
         case regaining
         /// Nil when no app receives the links.
         case taken(by: LinkApp?)
@@ -74,7 +74,7 @@ public final class LinkReceiver {
         case notReturned
     }
 
-    /// When we look after a start of Claude, counted from the look before.
+    /// When we look after a start of the app, counted from the look before.
     static let regainDelays: [Duration] = [.seconds(6), .seconds(9)]
 
     public private(set) var status = Status.off
@@ -111,13 +111,15 @@ public final class LinkReceiver {
         check()
     }
 
-    public var isOn: Bool { settings.value.links.isOn }
+    private var saved: LinkReceiving { settings.value.links[app.id] ?? LinkReceiving() }
+
+    public var isOn: Bool { saved.isOn }
     /// We have to return the links before our app quits.
-    public var isHolding: Bool { settings.value.links.isHolding }
+    public var isHolding: Bool { saved.isHolding }
 
     /// The app that gets the links when the user turns this off, or quits.
     public var nextApp: LinkApp? {
-        if !settings.value.links.isHolding, let currentApp, !isOurs(currentApp) { return currentApp }
+        if !isHolding, let currentApp, !isOurs(currentApp) { return currentApp }
         return appToReturnTo
     }
 
@@ -136,7 +138,7 @@ public final class LinkReceiver {
         await change {
             if self.isOn {
                 await self.take()
-            } else if self.settings.value.links.isHolding {
+            } else if self.isHolding {
                 // We stopped before we could return the links.
                 await self.giveBack()
             }
@@ -180,12 +182,12 @@ public final class LinkReceiver {
         } else if wasNotSaved {
             new = .notSaved
         } else if !isOn {
-            new = settings.value.links.isHolding && isOurs ? .notReturned : .off
+            new = isHolding && isOurs ? .notReturned : .off
         } else if isOurs {
             new = .receiving
         } else if !hasStarted {
             new = .off
-        } else if regaining != nil, isClaude(current) {
+        } else if regaining != nil, isItself(current) {
             new = .regaining
         } else if wasRefused {
             new = .refused
@@ -255,8 +257,8 @@ public final class LinkReceiver {
 
     private func appStarted(bundleID: String) {
         guard bundleID == app.bundleID, isOn, !isStopped else { return check() }
-        // Another app than Claude has the links. The user decides about that.
-        if case .taken(let other) = status, !isClaude(other) { return check() }
+        // Another app has the links. The user decides about that.
+        if case .taken(let other) = status, !isItself(other) { return check() }
         regaining?.cancel()
         regaining = Task {
             for delay in Self.regainDelays {
@@ -264,7 +266,7 @@ public final class LinkReceiver {
                 guard !Task.isCancelled else { return }
                 await change {
                     let current = self.system.defaultApp(for: self.app.scheme)
-                    if self.isOn, !self.isStopped, self.isClaude(current) { await self.takeNow(from: current) }
+                    if self.isOn, !self.isStopped, self.isItself(current) { await self.takeNow(from: current) }
                 }
                 guard !Task.isCancelled else { return }
             }
@@ -280,21 +282,21 @@ public final class LinkReceiver {
 
     /// macOS knows a default app by its bundle ID, so any copy of our app counts.
     private func isOurs(_ other: LinkApp) -> Bool { other.bundleID == system.ownApp.bundleID }
-    private func isClaude(_ other: LinkApp?) -> Bool { other?.bundleID == app.bundleID }
+    private func isItself(_ other: LinkApp?) -> Bool { other?.bundleID == app.bundleID }
 
     /// The app to return the links to, when we take them from `current`.
     private func appToRemember(_ current: LinkApp?) -> LinkApp? {
-        let links = settings.value.links
-        let saved = links.previousApp.flatMap { isOurs($0) ? nil : $0 }
-        guard let current, !isOurs(current) else { return saved }
-        // Claude takes the links by itself. While we hold them, that doesn't change who had them before.
-        if links.isHolding, let saved, isClaude(current) { return saved }
+        let links = saved
+        let previous = links.previousApp.flatMap { isOurs($0) ? nil : $0 }
+        guard let current, !isOurs(current) else { return previous }
+        // The app takes the links by itself. While we hold them, that doesn't change who had them before.
+        if links.isHolding, let previous, isItself(current) { return previous }
         return current
     }
 
-    /// The previous app, at a new place when it moved. Otherwise the original Claude.
+    /// The previous app, at a new place when it moved. Otherwise the original app.
     private var appToReturnTo: LinkApp? {
-        if let saved = settings.value.links.previousApp, !isOurs(saved) {
+        if let saved = saved.previousApp, !isOurs(saved) {
             if let same = system.app(at: saved.path), same.bundleID == saved.bundleID { return same }
             if let moved = system.app(bundleID: saved.bundleID), moved.bundleID == saved.bundleID { return moved }
         }
@@ -308,7 +310,7 @@ public final class LinkReceiver {
     @discardableResult
     private func save(keepsUnsaved: Bool = false, _ change: (inout LinkReceiving) -> Void) -> Bool {
         do {
-            try settings.update(keepsUnsaved: keepsUnsaved) { change(&$0.links) }
+            try settings.update(keepsUnsaved: keepsUnsaved) { change(&$0.links[app.id, default: LinkReceiving()]) }
             return true
         } catch {
             log("The settings can't be saved")

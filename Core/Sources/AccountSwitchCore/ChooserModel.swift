@@ -40,13 +40,14 @@ public final class ChooserModel {
     public var waiting = 0
 
     private let isLink: Bool
+    private let appNames: [String: String]
     private var preselection: Preselection?
 
     @ObservationIgnored private var shownAt: ContinuousClock.Instant?
     @ObservationIgnored private var onAnswer: ((Answer) -> Void)?
 
     public init(
-        question: Question, accounts: [Account], open: Set<AccountID>, onAnswer: @escaping (Answer) -> Void
+        question: Question, accounts: [Account], open: Set<AccountID>, catalog: AppCatalog, onAnswer: @escaping (Answer) -> Void
     ) {
         title = question.kind?.purpose ?? "Open an account"
         isLink = question.kind != nil
@@ -66,7 +67,12 @@ public final class ChooserModel {
         let choices = question.accounts.compactMap { id in accounts.first { $0.id == id } }
         rows = (choices.filter { open.contains($0.id) } + choices.filter { !open.contains($0.id) })
             .map { Row(account: $0, isOpen: open.contains($0.id)) }
-        rememberLabel = question.canRemember ? question.kind.map { "Remember for \($0.group.nameInSentence)" } : nil
+        // The accounts of more than one app are listed only when there is no real link.
+        let apps = Set(choices.map(\.app)).count > 1 ? catalog.apps : []
+        appNames = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.name) })
+        let app = choices.first.flatMap { catalog.app(id: $0.app) }
+        rememberLabel = question.canRemember
+            ? question.kind.flatMap { kind in app.map { "Remember for \($0.name(of: kind.group).inSentence)" } } : nil
         preselection = question.preselection
         highlighted = question.preselection?.account
         self.onAnswer = onAnswer
@@ -79,6 +85,9 @@ public final class ChooserModel {
         if row.isOpen { return "Open" }
         return isLink ? "Closed, opens first" : "Closed"
     }
+
+    /// The name of the account's app, when the rows have accounts of several apps.
+    public func appName(of row: Row) -> String? { appNames[row.account.app] }
 
     /// Why this account is preselected, or nil for the other accounts.
     public func reason(for row: Row) -> String? {

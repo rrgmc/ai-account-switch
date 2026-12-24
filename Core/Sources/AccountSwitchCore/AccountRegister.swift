@@ -11,9 +11,9 @@ public struct AccountRegister: Equatable, Sendable {
     }
 
     /// Adds or updates the account of a running process. An account is recognized by its app folder,
-    /// because that folder holds the sign-in.
+    /// because two processes can't share that folder.
     ///
-    /// Nil when the account is new and its Claude Code folder can't be read. Saving a guess could
+    /// Nil when the account is new and its code folder can't be read. Saving a guess could
     /// send other programs' links to the wrong account.
     public mutating func record(_ found: FoundAccount, app: SupportedApp) -> AccountID? {
         let key = FolderKey(found.appFolder)
@@ -31,7 +31,7 @@ public struct AccountRegister: Equatable, Sendable {
         case .unreadable: return nil
         }
         let name = found.isDefault ? "Default" : Self.name(forAppFolder: found.appFolder, app: app)
-        let id = AccountID(name: name, taken: Set(accounts.map(\.id)))
+        let id = AccountID(name: name, app: app, accounts: accounts)
         accounts.append(Account(
             id: id, name: name, app: found.app, appFolder: found.appFolder, codeFolder: codeFolder))
         appPaths[id] = found.appPath
@@ -59,15 +59,19 @@ public struct AccountRegister: Equatable, Sendable {
         appPaths[new] = appPaths.removeValue(forKey: old)
     }
 
-    /// "Work" for a folder called `Claude-Work`.
+    /// "Work" for a folder called `Claude-Work`, or `Codex-Work` for ChatGPT.
     static func name(forAppFolder folder: String, app: SupportedApp) -> String {
         let path = URL(fileURLWithPath: folder).standardizedFileURL
         for part in [path.lastPathComponent, path.deletingLastPathComponent().lastPathComponent] {
             let separators = "-_. "
-            let suffix = part.dropFirst(app.name.count)
-            guard part.lowercased().hasPrefix(app.name.lowercased()),
-                  suffix.first.map(separators.contains) ?? true
-            else { return part }
+            // The default folder can have another name than the app.
+            let prefixes = [app.name, (app.defaultAppFolder as NSString).lastPathComponent]
+            let suffixes = prefixes.compactMap { prefix -> Substring? in
+                guard part.lowercased().hasPrefix(prefix.lowercased()) else { return nil }
+                let suffix = part.dropFirst(prefix.count)
+                return suffix.first.map(separators.contains) ?? true ? suffix : nil
+            }
+            guard let suffix = suffixes.first else { return part }
             let rest = suffix.drop(while: separators.contains)
             if let first = rest.first { return first.uppercased() + rest.dropFirst() }
         }

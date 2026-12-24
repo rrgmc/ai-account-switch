@@ -25,7 +25,7 @@ public struct Question: Sendable, Equatable {
         case otherApp(named: AccountID)
         /// The saved rule names an account that doesn't exist.
         case ruleWithoutAccount
-        /// An app is running whose account we can't tell, so the list may not be complete.
+        /// A process of the link's app is running whose account we can't tell, so the list may not be complete.
         case unrecognizedApp
     }
 
@@ -93,7 +93,7 @@ public struct DecisionContext: Sendable {
     public var open: Set<AccountID>
     public var rules: LinkRules
     public var clues: LinkClues
-    /// An app is running whose account we can't tell.
+    /// The link's app has a running process whose account we can't tell.
     public var hasUnknownAccount: Bool
 
     public init(

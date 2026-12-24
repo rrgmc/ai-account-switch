@@ -14,10 +14,10 @@ public final class AccountDirectory {
     public private(set) var openAccounts: [AccountID: ProcessIdentity] = [:]
     public private(set) var front: AccountID?
     public private(set) var problem: StorageProblem?
-    /// The account that was in front last, or that got the last link.
-    public private(set) var lastUsed: AccountID?
-    /// An app is running whose account we can't tell.
-    public private(set) var hasUnknownAccount = false
+    /// The account of each app that was in front last, or that got the last link, by the app's ID.
+    public private(set) var lastUsed: [String: AccountID] = [:]
+    /// The IDs of the apps that have a running process whose account we can't tell.
+    public private(set) var appsWithUnknownAccount: Set<String> = []
     /// Copies that were started without their account's folder.
     public private(set) var copiesWithoutFolder: [ObservedProcess] = []
 
@@ -26,7 +26,8 @@ public final class AccountDirectory {
     @ObservationIgnored private let runtime: any AccountRuntime
     @ObservationIgnored private let accountsFile: AccountsFile
     @ObservationIgnored private var register = AccountRegister()
-    @ObservationIgnored private var browserMemory = BrowserMemory()
+    /// By the app's ID, so that another app doesn't replace the account that started a sign-in.
+    @ObservationIgnored private var browserMemory: [String: BrowserMemory] = [:]
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
     @ObservationIgnored private var saved: AccountRegister?
     @ObservationIgnored private let log: (String) -> Void
@@ -57,6 +58,13 @@ public final class AccountDirectory {
     }
 
     public func account(_ id: AccountID) -> Account? { accounts.first { $0.id == id } }
+
+    /// The apps that have accounts, in the order of the catalog.
+    public var usedApps: [SupportedApp] {
+        catalog.apps.filter { app in accounts.contains { $0.app == app.id } }
+    }
+
+    public func accounts(of app: SupportedApp) -> [Account] { accounts.filter { $0.app == app.id } }
 
     /// The same account now, also when its ID has changed.
     func current(_ account: Account) -> Account? {
@@ -124,8 +132,8 @@ public final class AccountDirectory {
             $0.rules.remove(id)
         }
         guard isRemoved else { return false }
-        browserMemory.remove(id)
-        if lastUsed == id { lastUsed = nil }
+        for app in browserMemory.keys { browserMemory[app]?.remove(id) }
+        lastUsed = lastUsed.filter { $0.value != id }
         return true
     }
 
@@ -167,21 +175,21 @@ public final class AccountDirectory {
     public func refresh() {
         var open: [AccountID: ProcessIdentity] = [:]
         var strays: [ObservedProcess] = []
-        var foundUnknown = false
+        var unknown: Set<String> = []
         for process in runtime.processes() {
             guard let app = catalog.app(id: process.app) else { continue }
             switch ProcessRole(of: process.details, app: app, appPath: process.appPath, catalog: catalog) {
             case .account(let found):
                 guard let identity = process.details?.identity else { continue }
                 guard let id = register.record(found, app: app) else {
-                    foundUnknown = true
+                    unknown.insert(app.id)
                     continue
                 }
                 if open[id] == nil { open[id] = identity }
             case .copyWithoutFolder:
                 strays.append(process)
             case .unknown:
-                foundUnknown = true
+                unknown.insert(app.id)
             case .helper:
                 continue
             }
@@ -190,24 +198,29 @@ public final class AccountDirectory {
         openAccounts = open
         copiesWithoutFolder = strays
         // A copy without its folder shows the default account's data, or an account of its own.
-        hasUnknownAccount = foundUnknown || !strays.isEmpty
+        appsWithUnknownAccount = unknown.union(strays.map(\.app))
         front = open.first { $0.value.pid == runtime.frontProcess }?.key
-        if let front { lastUsed = front }
+        if let front { use(front) }
         save()
     }
 
     // MARK: Guesses
 
-    func gotLink(_ id: AccountID) { lastUsed = id }
+    func gotLink(_ id: AccountID) { use(id) }
+
+    private func use(_ id: AccountID) {
+        if let app = account(id)?.app { lastUsed[app] = id }
+    }
 
     /// A browser came forward, and this process was in front before it.
     public func browserCameForward(after process: Int32) {
-        guard let account = openAccounts.first(where: { $0.value.pid == process })?.key else { return }
-        browserMemory.browserCameForward(after: account, at: now())
+        guard let id = openAccounts.first(where: { $0.value.pid == process })?.key, let app = account(id)?.app
+        else { return }
+        browserMemory[app, default: BrowserMemory()].browserCameForward(after: id, at: now())
     }
 
-    /// The account that was in front when a browser last came forward.
-    public var accountBeforeBrowser: AccountID? { browserMemory.account(at: now()) }
+    /// The account of this app that was in front when a browser last came forward.
+    public func accountBeforeBrowser(app: String) -> AccountID? { browserMemory[app]?.account(at: now()) }
 
     // MARK: Settings
 
@@ -252,8 +265,8 @@ public final class AccountDirectory {
         // The color depends on the ID until the user picks one, and it must not change here.
         let color = color(of: id)
         register.changeID(from: id, to: new)
-        browserMemory.changeID(from: id, to: new)
-        if lastUsed == id { lastUsed = new }
+        for app in browserMemory.keys { browserMemory[app]?.changeID(from: id, to: new) }
+        lastUsed = lastUsed.mapValues { $0 == id ? new : $0 }
         if front == id { front = new }
         openAccounts[new] = openAccounts.removeValue(forKey: id)
         accounts = register.accounts

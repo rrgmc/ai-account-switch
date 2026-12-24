@@ -67,6 +67,16 @@ extension ProcessRole {
             return
         }
 
+        if let again = app.appFolderAgain {
+            switch details.value(of: again) {
+            case .value(let path) where path.hasPrefix("/") && FolderKey(path) == FolderKey(appFolder): break
+            case .missing: break
+            default:
+                self = .unknown
+                return
+            }
+        }
+
         let codeFolder: FoundAccount.CodeFolder
         switch details.value(of: app.codeFolder) {
         case .value(let path) where path.hasPrefix("/"): codeFolder = .set(path)
