@@ -340,7 +340,7 @@ Built, and tested with invented accounts, a stand-in app and small signed apps:
 - Creating accounts. The ID and the folders follow the name until the user edits them. We refuse a folder that another account uses, and one inside or around it. A failure leaves no account and no copy.
 - Making, refreshing and marking the copies. We check the signature of each new copy before we use it. When macOS refuses the icon, the account still gets its copy, and the Accounts page says what to do.
 - Making a deleted copy again, just before its account opens.
-- Correcting starts from the Dock. With the stand-in, the wrong window was visible for 29 to 82 ms, and the right one appeared about 0.3 seconds later, or 0.5 seconds when the copy was also refreshed. Claude is larger, so expect more.
+- Correcting starts from the Dock. With the stand-in, the wrong window was visible for 29 to 82 ms, and the right one appeared about 0.3 seconds later, or 0.5 seconds when the copy was also refreshed.
 - Taking over an account. This is for any account that opens from an app we didn't make, and only while the account is closed.
 - Removing an account, except the default one, because the original Claude would add it again.
 - The General page and the first-run setup. Closing the setup skips the other steps.
@@ -350,7 +350,7 @@ The login item, the App Management permission and an update with Sparkle aren't 
 
 Test:
 
-- [ ] A start from the Dock is corrected. Note how long the wrong account is visible, both while the default account is open and while it is closed.
+- [x] A start from the Dock is corrected. Note how long the wrong account is visible, both while the default account is open and while it is closed. Tested once each with starts from Finder, which pass no arguments either. No wrong window was seen. The account was started again after 0.7 seconds with the default account open, and after 1.2 seconds with it closed. The default account stayed signed in.
 - [ ] Claude updates itself while an account is open, and the account comes back with its folders and icon.
 - [ ] An account taken over from Juggler keeps its sign-in, connectors and Claude Code sessions.
 - [x] `codesign --verify` passes on each copy. Tested with a copy of Claude for a new account. With `--strict` it fails, because of the Finder information that holds the icon.
