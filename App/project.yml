@@ -13,6 +13,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
+    # For local builds. A release takes its version from the tag (scripts/release-macos.sh).
     MARKETING_VERSION: 0.1.0
     CURRENT_PROJECT_VERSION: 1
     # Local builds are signed ad hoc. With the hardened runtime, macOS then refuses to load Sparkle,
