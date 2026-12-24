@@ -33,7 +33,7 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
         let view = SetupView(model: model, directory: directory, links: links, general: general, isDemo: isDemo)
         let controller = NSHostingController(rootView: view)
         controller.sizingOptions = .preferredContentSize
-        let window = NSWindow(contentViewController: controller)
+        let window = StandardWindow(contentViewController: controller)
         window.styleMask = [.titled, .closable]
         window.title = "Set up AI Account Switch"
         window.isReleasedWhenClosed = false

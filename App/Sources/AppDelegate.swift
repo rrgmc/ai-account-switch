@@ -17,8 +17,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var setup: SetupWindowController?
     private var isStartedByLink = false
     private var hasFinishedLaunching = false
-    private var lastLink: ContinuousClock.Instant?
-    private var lastActivation: ContinuousClock.Instant?
 
     // A link that starts the app arrives before `applicationDidFinishLaunching`.
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -174,35 +172,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
+    func applicationWillResignActive(_ notification: Notification) { StandardWindow.giveUpKeyboard() }
+
     func applicationDidBecomeActive(_ notification: Notification) {
-        lastActivation = .now
         NSWindow.stopFloating()
-        keepWindowsBehind()
+        StandardWindow.returnKeyboard()
     }
 
-    /// macOS makes our app active for a link, and brings the setup or the settings forward with it.
-    /// Puts them behind the app that the user came from.
-    private func keepWindowsBehind() {
-        guard let lastLink, let lastActivation, let previous = environment?.runtime.frontProcess,
-              lastLink.duration(to: lastActivation) < .seconds(1), lastActivation.duration(to: lastLink) < .seconds(1)
-        else { return }
-        self.lastLink = nil
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-        let front = (windows as? [[String: Any]])?.first {
-            $0[kCGWindowOwnerPID as String] as? Int32 == previous && $0[kCGWindowLayer as String] as? Int == 0
-        }
-        guard let number = front?[kCGWindowNumber as String] as? Int else { return }
-        for window in NSApp.windows where window.isVisible && window.level == .normal {
-            window.order(.below, relativeTo: number)
-        }
+    /// Finder opens our app again while it runs.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        StandardWindow.bringAllForward()
+        return true
     }
 
     /// `application(_:open:)` gives parsed URLs. This gives the text of the link.
     @objc private func receive(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let text = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue else { return }
         if !hasFinishedLaunching { isStartedByLink = true }
-        lastLink = .now
-        keepWindowsBehind()
         coordinator?.receive(RawLink(text))
     }
 }
