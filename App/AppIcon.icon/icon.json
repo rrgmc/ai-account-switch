@@ -6,8 +6,8 @@
     {
       "layers": [
         {
-          "image-name": "sunburst.svg",
-          "name": "sunburst",
+          "image-name": "dots.svg",
+          "name": "dots",
           "fill-specializations": [
             {
               "value": {
@@ -29,8 +29,8 @@
           ]
         },
         {
-          "image-name": "swirl.svg",
-          "name": "swirl",
+          "image-name": "rings.svg",
+          "name": "rings",
           "fill-specializations": [
             {
               "value": {
