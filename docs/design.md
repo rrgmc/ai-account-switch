@@ -385,7 +385,7 @@ Built, and tested with invented accounts, a stand-in app and small signed apps:
 
 The login item and the App Management permission aren't tested yet.
 
-The check for a newer version is tested in demo mode with a manifest on the same Mac, and not yet with a release on GitHub.
+The check for a newer version is tested in demo mode with a manifest on the same Mac, and with releases on GitHub. An installed 0.4.0 offered 1.0.0. After the user replaced the app, the accounts and the settings were as before.
 
 Test:
 
