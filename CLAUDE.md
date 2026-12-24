@@ -2,6 +2,8 @@
 
 A macOS menu bar app that gives each Claude desktop account its own app, and sends links to the right account. `docs/design.md` says what to build, stage by stage, and its decisions are settled. `docs/lessons-learned.md` says how Claude and macOS behave. Update both when you verify something new.
 
+Before writing or changing Swift code, read the [Swift guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-guides/swift.md). Add a lesson that other Swift apps can use there, and one about Claude or about account links to `docs/lessons-learned.md`.
+
 ## Commands
 
 ```bash
