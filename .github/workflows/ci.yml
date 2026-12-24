@@ -1,0 +1,121 @@
+# Managed by personal-rules (v1.10.0); /personal-rules:check compares it with the template.
+name: CI
+
+# Pull request runs are titled "PR #<number>: <title>"; an empty run-name keeps GitHub's default.
+run-name: >-
+  ${{ github.event_name == 'pull_request'
+  && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
+  || (github.event_name == 'schedule' || inputs.refresh) && 'Cache refresh'
+  || '' }}
+
+on:
+  push:
+    branches: [master]
+  # labeled/unlabeled: the label ci:full runs every platform; adding or removing it re-runs CI.
+  # Do not add it by default: it builds macOS, which the merge queue builds anyway.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  # The merge queue's runs, when the repository turns the queue on; they run every platform.
+  merge_group:
+  # The release runs this workflow on the tag, with every platform, before it publishes.
+  workflow_call:
+  # Once a day, with a merge queue: the macOS build that pushes to master leave to the queue, to keep
+  # its caches fresh; it builds nothing when no code reached master since the day before.
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: Only refresh the caches of the platforms pushes after the merge queue skip
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run; every other run has a group of its own, because
+# a group keeps one waiting run and cancels the rest, and the full runs on master must all finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
+  # Tiered CI: the app builds only on macOS, so that is the quick tier too. A pull request tests Core and
+  # builds the app; the merge queue, releases, pushes to master and the label ci:full also make the
+  # release's disk image.
+  # `ci-mode: full` in .github/personal-rules.yml runs every platform every time
+  # (/personal-rules:ci-mode full). ci:full costs macOS minutes, and the queue runs every platform
+  # anyway: only for a risky change in shared code.
+  # The variable CI_PAUSED, "on" for the repository or its organization, pauses CI
+  # (/personal-rules:ci-pause): this job is skipped, and with it every other, so no runner starts and
+  # CI result, skipped too, lets the merge through. A release's tag and a run by hand test as always.
+  changes:
+    if: vars.CI_PAUSED != 'on' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.10.0
+    with:
+      refresh: ${{ github.event_name == 'schedule' || inputs.refresh == true }}
+      # The website, the pictures and what publishes them. No build reads these.
+      ignore: site/ icon/ scripts/site.sh .github/workflows/pages.yml
+      # What the release's build depends on, beyond the code.
+      full-paths: scripts/release-macos.sh App/project.yml Core/Package.swift Core/Package.resolved
+
+  # Every build here declares the test schemes, never `claude` or `codex`: Debug by its configuration, and
+  # the disk image by --test, which also signs it ad hoc and needs no secrets.
+  build:
+    needs: changes
+    if: needs.changes.outputs.main == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Test Core
+        run: swift test --package-path Core
+      - name: Make the Xcode project
+        run: xcodegen --spec App/project.yml
+      - name: Build the app
+        run: >-
+          xcodebuild -project App/AIAccountSwitch.xcodeproj -scheme AIAccountSwitch
+          -destination 'generic/platform=macOS' -derivedDataPath build -quiet build
+      - name: Build the stand-ins
+        run: >-
+          xcodebuild -project App/AIAccountSwitch.xcodeproj -scheme LinkTarget
+          -destination 'generic/platform=macOS' -derivedDataPath build -quiet build
+
+  # The release's disk image, on a full run only. The script also tests Core.
+  disk-image:
+    needs: changes
+    if: needs.changes.outputs.main == 'true' && needs.changes.outputs.full == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Make the disk image, as a test
+        run: bash scripts/release-macos.sh 0.0.0 --test
+
+  # Fragments in changelog.d/; passes when the repository keeps none.
+  changelog:
+    needs: changes
+    if: github.event_name == 'pull_request'
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.10.0
+
+  # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
+  # touching the protection: list every other job in needs. Skipped itself only when CI is paused.
+  ci-result:
+    name: CI result
+    needs: [changes, build, disk-image, changelog]
+    if: always() && needs.changes.result != 'skipped'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in success | skipped) ;; *) exit 1 ;; esac
+          done

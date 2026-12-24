@@ -1,4 +1,4 @@
-# Managed by personal-rules (v1.9.1); /personal-rules:check compares it with the template.
+# Managed by personal-rules (v1.10.0); /personal-rules:check compares it with the template.
 name: Release
 
 # Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, builds the release files and
@@ -31,7 +31,12 @@ concurrency:
 
 jobs:
   check:
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v1.9.1
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v1.10.0
+
+  # The full CI must pass on the tag before the release is published.
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
 
   build:
     needs: check
@@ -103,10 +108,10 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2> /dev/null || true
 
   publish:
-    needs: [check, build]
+    needs: [check, ci, build]
     permissions:
       contents: write
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v1.9.1
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v1.10.0
     with:
       tag: ${{ needs.check.outputs.tag }}
       version: ${{ needs.check.outputs.version }}
