@@ -188,6 +188,8 @@ private struct NewAccountForm: View {
             }
         }
         .formStyle(.grouped)
+        // Without a border, an empty field can't be seen, and neither can the focus.
+        .textFieldStyle(.roundedBorder)
         .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear { isNameFocused = true }
@@ -208,7 +210,7 @@ private struct NewAccountForm: View {
 
     private func field(_ title: String, _ field: AccountDraft.Field) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            TextField(title, text: $draft[field])
+            TextField(title, text: $draft[field], prompt: field == .name ? Text("Such as Work") : nil)
             warning(field)
         }
     }
