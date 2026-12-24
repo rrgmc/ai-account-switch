@@ -27,7 +27,7 @@ targets:
     type: application
     platform: macOS
     # AppIcon.icon is an Icon Composer document. Xcode also makes the icon for macOS 14 and 15 from it.
-    sources: [Sources, AppIcon.icon]
+    sources: [Sources, AppIcon.icon, Assets.xcassets]
     dependencies:
       - package: AccountSwitchCore
       - package: AccountSwitchCore

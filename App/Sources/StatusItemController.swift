@@ -16,11 +16,13 @@ final class StatusItemController: NSObject {
     private var panel: FloatingPanel?
     private var clickMonitor: Any?
 
+    /// The symbols of the app icon, or a system symbol when there is something to do.
     static func icon(needsUser: Bool, hasUpdate: Bool = false) -> NSImage? {
-        let (symbol, description) = needsUser ? ("exclamationmark.triangle", "AI Account Switch needs attention")
-            : hasUpdate ? ("arrow.down.circle", "AI Account Switch has an update")
-            : ("arrow.triangle.branch", "AI Account Switch")
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
+        func symbol(_ name: String) -> NSImage? { NSImage(systemSymbolName: name, accessibilityDescription: nil) }
+        let (image, description) = needsUser ? (symbol("exclamationmark.triangle"), "AI Account Switch needs attention")
+            : hasUpdate ? (symbol("arrow.down.circle"), "AI Account Switch has an update")
+            : (NSImage(named: "MenuBarIcon"), "AI Account Switch")
+        image?.accessibilityDescription = description
         image?.isTemplate = true
         return image
     }

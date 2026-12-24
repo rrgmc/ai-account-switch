@@ -1,0 +1,1 @@
+- The menu bar icon shows the same symbols as the app icon.
