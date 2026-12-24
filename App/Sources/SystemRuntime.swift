@@ -9,6 +9,8 @@ final class SystemRuntime: AccountRuntime {
 
     private let catalog: AppCatalog
     private let readiness: any ReadinessCheck
+    /// When the processes that we opened could receive their first link.
+    private var readyTimes: [ProcessIdentity: ContinuousClock.Instant] = [:]
     private let mayAskForPermission: Bool
     private var lastFront: NSRunningApplication?
     /// Apps that are starting. `NSWorkspace` can list them a moment later.
@@ -99,7 +101,13 @@ final class SystemRuntime: AccountRuntime {
         guard let app = NSRunningApplication(processIdentifier: process.pid) else { throw .notRunning }
         let start = ContinuousClock.now
         guard await readiness.waitUntilReady(app) else { throw app.isTerminated ? .notRunning : .notReady }
+        readyTimes[process] = .now
         Log.write("Ready after \(ContinuousClock.now - start)")
+    }
+
+    func waitUntilSettled(_ process: ProcessIdentity) async {
+        guard let ready = readyTimes[process] else { return }
+        try? await Task.sleep(until: ready + readiness.timeBetweenLinks, clock: .continuous)
     }
 
     func permission(for process: ProcessIdentity, ask: Bool) async -> ControlPermission {
@@ -179,17 +187,21 @@ final class SystemRuntime: AccountRuntime {
     }
 }
 
-/// Says when an app that was just opened can receive a link. Replace this when Claude gives a better
-/// signal than a fixed wait.
+/// Says when an app that was just opened can receive a link.
 @MainActor
 protocol ReadinessCheck {
+    /// The time from the first link, at the earliest, until the app can receive another one.
+    var timeBetweenLinks: Duration { get }
+
     /// False when the app stopped, or took too long.
     func waitUntilReady(_ app: NSRunningApplication) async -> Bool
 }
 
-/// Waits until macOS reports that the app has started, and then a fixed time.
+/// Waits until macOS reports that the app has started, and then a short time to be safe. Claude listens
+/// for links before that, and keeps a link until its page is ready.
 struct LaunchThenSettle: ReadinessCheck {
-    var settleTime: Duration
+    var settleTime: Duration = .milliseconds(500)
+    var timeBetweenLinks: Duration = .milliseconds(2500)
     var limit: Duration = .seconds(30)
 
     func waitUntilReady(_ app: NSRunningApplication) async -> Bool {
