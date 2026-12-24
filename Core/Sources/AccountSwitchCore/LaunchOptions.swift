@@ -20,6 +20,8 @@ public struct LaunchOptions: Equatable, Sendable {
         public var makesCopies = false
         /// Show the first-run setup.
         public var showsSetup = false
+        /// Look for updates in a feed on this Mac, to test an update.
+        public var testsUpdates = false
     }
 
     public enum SettingsPage: String, Sendable {
@@ -51,7 +53,7 @@ public struct LaunchOptions: Equatable, Sendable {
         let render = try value(of: "--demo-render")
         let choice = try value(of: "--demo-choose")
         let page = try value(of: "--demo-settings")
-        let flags = ["--demo-default-app", "--demo-copies", "--demo-setup"].filter(arguments.contains)
+        let flags = ["--demo-default-app", "--demo-copies", "--demo-setup", "--demo-updates"].filter(arguments.contains)
 
         guard arguments.contains("--demo") || (demoByDefault && !arguments.contains("--live")) else {
             guard folder == nil, target == nil, render == nil, choice == nil, page == nil, flags.isEmpty else {
@@ -69,7 +71,8 @@ public struct LaunchOptions: Equatable, Sendable {
                 guard let page = SettingsPage(rawValue: name) else { throw Problem.unknownPage(name) }
                 return page
             },
-            makesCopies: flags.contains("--demo-copies"), showsSetup: flags.contains("--demo-setup"))
+            makesCopies: flags.contains("--demo-copies"), showsSetup: flags.contains("--demo-setup"),
+            testsUpdates: flags.contains("--demo-updates"))
         let real = FolderKey(realFolder.path)
         guard !real.contains(FolderKey(demo.folder.path)), !FolderKey(demo.folder.path).contains(real) else {
             throw Problem.realFolder

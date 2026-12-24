@@ -109,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isDemo = environment.isDemo, demo = options?.demo
         let general = GeneralSettings(
             login: StartAtLogin(item: environment.loginItem, log: Log.write),
-            control: ControlAccess(directory: directory, runtime: environment.runtime), updates: Updates(isDemo: isDemo))
+            control: ControlAccess(directory: directory, runtime: environment.runtime), updates: Updates(demo: demo))
         let setup = SetupWindowController(directory: directory, receiver: receiver, general: general, isDemo: isDemo)
         let settings = SettingsWindowController(
             directory: directory, receiver: receiver, manager: manager, general: general, isDemo: isDemo,
