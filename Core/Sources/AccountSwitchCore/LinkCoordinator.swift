@@ -113,7 +113,9 @@ public final class LinkCoordinator {
             return
         }
         directory.refresh()
-        let clues = LinkClues(beforeBrowser: directory.accountBeforeBrowser, usedLast: directory.lastUsed)
+        let clues = LinkClues(
+            beforeBrowser: directory.accountBeforeBrowser, usedLast: directory.lastUsed,
+            isFromOtherApp: runtime.isOtherAppInFront)
         if let accountLink = AccountLink(link) {
             let label = accountLink.realLink.map(label) ?? "account link"
             log("Received an account link: \(label)")

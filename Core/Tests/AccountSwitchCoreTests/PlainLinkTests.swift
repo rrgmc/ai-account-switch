@@ -130,6 +130,23 @@ struct PlainLinkTests {
         #expect(chooser.highlighted == nil)
     }
 
+    @Test func newChatAfterABrowserPreselectsTheAccountBeforeIt() throws {
+        front(502)
+        directory.browserCameForward(after: 502)
+        front(501)
+        receive("claude://claude.ai/new")
+        var chooser = try #require(presenter.chooser)
+        #expect(chooser.highlighted == work)
+        #expect(chooser.reason(for: chooser.rows[1]) == "In front when your browser opened")
+        chooser.answer(.cancel)
+
+        // A link that was opened in a mail app has nothing to do with the browser.
+        runtime.isOtherAppInFront = true
+        receive("claude://claude.ai/new")
+        chooser = try #require(presenter.chooser)
+        #expect(chooser.highlighted == home)
+    }
+
     @Test func sessionGoesToTheAccountThatHasIt() async {
         sessions.found = [work]
         receive("claude://claude.ai/epitaxy/local_1")

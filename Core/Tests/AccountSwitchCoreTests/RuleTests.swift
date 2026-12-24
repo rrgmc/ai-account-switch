@@ -108,8 +108,21 @@ struct RuleTests {
                 == Preselection(account: work, reason: .beforeBrowser))
             #expect(try question(.decide(RawLink(link), in: context(clues: LinkClues(usedLast: home)))).preselection == nil)
         }
+        var fromOtherApp = clues
+        fromOtherApp.isFromOtherApp = true
+        #expect(try question(.decide(RawLink(Self.signIn[0]), in: context(clues: fromOtherApp))).preselection
+            == Preselection(account: work, reason: .beforeBrowser))
         for link in Self.unknown + [chat, session, "claude://cowork"] {
+            // It can be the end of a connector sign-in.
             #expect(try question(.decide(RawLink(link), in: context(clues: clues))).preselection
+                == Preselection(account: work, reason: .beforeBrowser))
+            #expect(try question(.decide(RawLink(link), in: context(clues: fromOtherApp))).preselection
+                == Preselection(account: home, reason: .usedLast))
+            #expect(try question(.decide(RawLink(link), in: context(clues: LinkClues(usedLast: home)))).preselection
+                == Preselection(account: home, reason: .usedLast))
+            // A guess that isn't an account of the link's app doesn't hide the other one.
+            let gone = LinkClues(beforeBrowser: other, usedLast: home)
+            #expect(try question(.decide(RawLink(link), in: context(clues: gone))).preselection
                 == Preselection(account: home, reason: .usedLast))
         }
         #expect(try question(.decide(RawLink(chat), in: context(clues: LinkClues(usedLast: other)))).preselection == nil)

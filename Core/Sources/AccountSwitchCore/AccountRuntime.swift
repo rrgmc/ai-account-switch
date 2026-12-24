@@ -52,6 +52,10 @@ public protocol AccountRuntime: AnyObject {
     /// The process in front. While our own app is in front, the one before it.
     var frontProcess: Int32? { get }
 
+    /// The app in front is neither a browser nor a supported app. A link that arrives then was probably
+    /// opened there, and doesn't finish something in a browser.
+    var isOtherAppInFront: Bool { get }
+
     /// Opens a new process of the app at `appPath`, even when another one is running.
     func open(_ appPath: String, app: SupportedApp, settings: LaunchSettings) async throws(DeliveryFailure)
 
@@ -70,4 +74,8 @@ public protocol AccountRuntime: AnyObject {
 
     /// Quits it in the same way, and waits. False when it still runs after a while.
     func stop(_ process: ProcessIdentity) async -> Bool
+}
+
+extension AccountRuntime {
+    public var isOtherAppInFront: Bool { false }
 }
