@@ -62,6 +62,10 @@ public protocol AccountRuntime: AnyObject {
     /// Returns when a process that was just opened can receive a link.
     func waitUntilReady(_ process: ProcessIdentity) async throws(DeliveryFailure)
 
+    /// Returns when a process that was just opened can receive another link. Before its window exists,
+    /// Claude keeps only one.
+    func waitUntilSettled(_ process: ProcessIdentity) async
+
     /// Says whether macOS lets us control the process. With `ask`, macOS may ask the user.
     func permission(for process: ProcessIdentity, ask: Bool) async -> ControlPermission
 
@@ -78,4 +82,5 @@ public protocol AccountRuntime: AnyObject {
 
 extension AccountRuntime {
     public var isOtherAppInFront: Bool { false }
+    public func waitUntilSettled(_ process: ProcessIdentity) async {}
 }

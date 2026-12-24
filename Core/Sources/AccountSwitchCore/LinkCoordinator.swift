@@ -58,6 +58,8 @@ public final class LinkCoordinator {
     @ObservationIgnored private var questions: [Job] = []
     @ObservationIgnored private var chooser: ChooserModel?
     @ObservationIgnored private var deliveries: [AccountID: Task<Void, Never>] = [:]
+    /// The process of each account that got a link last.
+    @ObservationIgnored private var linked: [Account.Key: ProcessIdentity] = [:]
     @ObservationIgnored private var nextMessageID = -1
     @ObservationIgnored private var isStopped = false
 
@@ -276,11 +278,13 @@ public final class LinkCoordinator {
         do {
             let process = try await readyProcess(of: account, for: job)
             try await allowControl(of: process, account: account, for: job)
+            if linked[account.key] == process { await runtime.waitUntilSettled(process) }
             guard !isStopped else { return }
             // Opening and asking take time. Check that this is still the account's process.
             directory.refresh()
             guard opener.openProcess(of: account) == process else { throw DeliveryFailure.notRunning }
             try runtime.send(link, to: process)
+            linked[account.key] = process
             runtime.bringForward(process)
             if let current = directory.current(account) { directory.gotLink(current.id) }
             presenter?.show(message: LinkMessage(
