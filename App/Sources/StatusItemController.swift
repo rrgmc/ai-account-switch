@@ -51,7 +51,7 @@ final class StatusItemController: NSObject {
         withObservationTracking {
             item.button?.image = Self.icon(
                 needsUser: receiver.needsUser || directory.problem != nil || !corrector.uncorrected.isEmpty,
-                hasUpdate: updates.available != nil)
+                hasUpdate: updates.announced != nil)
         } onChange: { [weak self] in
             Task { @MainActor in self?.updateIcon() }
         }
@@ -66,7 +66,7 @@ final class StatusItemController: NSObject {
         receiver.check()
         let view = PanelView(
             directory: directory, receiver: receiver, uncorrected: corrector.uncorrected, lastResult: coordinator.lastResult,
-            isSetupUnfinished: setup.isUnfinished, availableUpdate: updates.available, isDemo: isDemo, actions: PanelView.Actions(
+            isSetupUnfinished: setup.isUnfinished, availableUpdate: updates.announced?.version, isDemo: isDemo, actions: PanelView.Actions(
                 show: { [weak self] id in
                     self?.close()
                     self?.coordinator.show(id)
@@ -86,7 +86,7 @@ final class StatusItemController: NSObject {
                 },
                 update: { [weak self] in
                     self?.close()
-                    self?.updates.check()
+                    self?.settings.show(page: .general)
                 },
                 quit: { [weak self] id in
                     self?.close()

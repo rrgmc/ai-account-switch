@@ -14,7 +14,7 @@ You need macOS 14 or later, on Apple silicon or Intel, and the Claude desktop ap
 2. Open it, and drag AI Account Switch to Applications.
 3. Start AI Account Switch. It has no Dock icon. Look for it in the menu bar, and follow the setup.
 
-The app is signed and notarized. It looks for new versions by itself, and you can turn that off in the settings.
+The app is signed and notarized. It looks for a new version once a day and shows it in the menu bar. You can turn that off in the settings. To install a new version, download it and replace the app.
 
 ## Build and test
 
@@ -37,8 +37,6 @@ A Debug build always uses invented accounts, unless you start it with `--live`.
 ## Credits
 
 [MultiClaude](https://github.com/QuentinCar0n/multiclaude) and [Juggler](https://madewithlove.com/about/playground/juggler/) gave ideas for this app. It contains no code from them.
-
-[Sparkle](https://sparkle-project.org) updates the app.
 
 ## Licence
 

@@ -3,7 +3,7 @@
 version: 1.9.1
 stage: early                  # merge locally, no CI
 language: none                # Swift, which has no template. The release tag is the version
-features: [release, changelog]
+features: [release, changelog, update-check]
 release-environment: release  # GitHub environment holding the signing secrets
 custom: []
 components: []

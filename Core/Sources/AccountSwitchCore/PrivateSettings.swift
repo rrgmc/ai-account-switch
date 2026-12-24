@@ -13,6 +13,7 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
     public var links = LinkReceiving()
     /// The copies that we made, by account ID.
     public var copies: [String: OwnCopy] = [:]
+    public var updates = UpdateSettings()
     /// The user has seen the setup, or closed it.
     public var isSetUp = false
 
@@ -20,7 +21,7 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case appPaths = "app_paths"
-        case colors, rules, links, copies
+        case colors, rules, links, copies, updates
         case isSetUp = "set_up"
     }
 
@@ -40,6 +41,7 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
         links = (try? values.decodeIfPresent(LinkReceiving.self, forKey: .links)) ?? LinkReceiving()
         let saved = try? values.decodeIfPresent([String: Readable<OwnCopy>].self, forKey: .copies)
         copies = (saved ?? [:]).compactMapValues(\.value)
+        updates = (try? values.decodeIfPresent(UpdateSettings.self, forKey: .updates)) ?? UpdateSettings()
         isSetUp = (try? values.decodeIfPresent(Bool.self, forKey: .isSetUp)) ?? false
     }
 }

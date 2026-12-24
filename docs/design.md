@@ -219,7 +219,7 @@ The menu bar keeps its own single-color symbol.
 - A click on an account opens it or brings it forward, and always closes the panel.
 - A "…" menu on each account has "Copy account link", "Settings" and "Quit".
 - Below the accounts, the panel says whether we receive Claude links, and what happened to the last link, such as "chat, sent to Work".
-- When an update is available, the panel says so, and "Show update…" opens Sparkle's window.
+- When an update is available, the panel says so, and "Show update…" opens the General page.
 
 ### Link chooser
 
@@ -247,7 +247,7 @@ After a choice, a small message says what happened:
 
 - **Accounts:** name, ID, color, Dock icon and both folders of each account, with buttons to copy its account link and show its folders. The page also creates and removes accounts. Removing one moves our own copy to the Trash and never touches the folders. The page has a constant height, and the details scroll.
 - **Links:** which app receives the Claude links, and the rule of each group.
-- **General:** start at login, permission to control Claude, and check for updates. Turning off start at login warns that Dock icons may then open the wrong account.
+- **General:** start at login, permission to control Claude, and check for updates. When a newer version is known, the page shows its notes and the buttons "Download…" and "Skip this version". Turning off start at login warns that Dock icons may then open the wrong account.
 
 ### First-run setup
 
@@ -285,32 +285,19 @@ Antigravity is left out. Its sign-in may be shared by all copies of the app, and
 - **Structure:** a library holds the link parser, the kinds of link, the decision and the waiting list. It doesn't depend on AppKit, and it has unit tests. The app holds the rest.
 - **No modal dialogs** for links, because they hold up other work.
 - **Distribution:** signed with a Developer ID and notarized, outside the Mac App Store. The store's sandbox would stop us from controlling Claude and reading its arguments. A version tag starts the release workflow, which builds a disk image for Apple silicon and Intel and publishes it on GitHub. Tested with 0.1.0-rc.2 and 0.2.0: Gatekeeper accepts the disk image and the app.
-- **Updates:** [Sparkle](https://sparkle-project.org), from the [update feed](#update-feed) of the latest release.
+- **Updates:** the app says when a [newer version](#newer-versions) is out, and the user installs it.
 - **Demo mode:** invented accounts, for screenshots and interface tests.
 
-### Update feed
+### Newer versions
 
-The feed is `appcast.xml`, a file of each GitHub release. Installed copies read it from `https://github.com/rrgmc/ai-account-switch/releases/latest/download/appcast.xml`, which GitHub sends to the latest release. The repository must be public for this.
+The app uses the module `UpdateCheck` of [personal-ai-shared](https://github.com/RangelReale/personal-ai-shared), whose [contract](https://github.com/RangelReale/personal-ai-shared/blob/master/spec/update-check/README.md) says how a check works. Until 0.2.0, Sparkle installed the updates. We replaced it, so that this app works like our other apps and needs no update keys.
 
-- **Prereleases:** GitHub never treats a prerelease as the latest release, and we make no feed for one. No copy is updated to a prerelease. A copy of a prerelease finds the next full release, when that has more commits.
-- **Contents:** only the newest version, with its section of `CHANGELOG.md` as release notes.
-- **Signatures:** one key signs the disk image and the feed. The app refuses a feed without a valid signature or for another app, and checks an update before unpacking it.
-- **Notice:** a scheduled check never opens a window, because that could take the keyboard while a link is on its way. The menu bar shows the update until the user installs, skips or postpones it.
-- **Keys:** the environment `release` on GitHub holds the secret `SPARKLE_PRIVATE_KEY` and the variable `SPARKLE_PUBLIC_KEY`. The release fails before the build when one is missing or they don't belong together.
-- **Other builds:** Debug builds and `--test` releases have no feed. With `--demo-updates`, a demo accepts a feed only from `http://localhost`.
-
-To create the keys, run this once in the repository. The private key stays in the login keychain. Keep a backup of it.
-
-```bash
-xcodegen --spec App/project.yml
-xcodebuild -resolvePackageDependencies -project App/AIAccountSwitch.xcodeproj -scheme AIAccountSwitch -derivedDataPath build
-keys=build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys
-$keys --account ai-account-switch
-$keys --account ai-account-switch -p | gh variable set SPARKLE_PUBLIC_KEY --env release
-folder=$(mktemp -d) && $keys --account ai-account-switch -x "$folder/key" && gh secret set SPARKLE_PRIVATE_KEY --env release < "$folder/key"; rm -rf "$folder"
-```
-
-If the private key is lost, Sparkle's documentation says that it can still accept a new one, because the disk image also has our Developer ID. Never change the key and the Developer ID in the same release.
+- **Manifest:** each GitHub release has a file `update.json` with its version, its section of `CHANGELOG.md` and its download. The release workflow writes it. The app reads it from `https://github.com/rrgmc/ai-account-switch/releases/latest/download/update.json`. GitHub sends this address to the latest release, which is never a prerelease. The repository must be public for this.
+- **When:** at the start and then every hour, the app looks whether 24 hours have passed since the last successful check. "Check now" always checks.
+- **Notice:** the app never opens a window for a new version, because that could take the keyboard while a link is on its way. The menu bar shows the version until the user installs or skips it. The app keeps the last manifest, so the notice comes back after a new start. The General page also shows a skipped version.
+- **Installing:** "Download…" opens the disk image in the browser. The user replaces the app.
+- **Failures:** an automatic check that fails only writes a line to the log. "Check now" says that it failed.
+- **Other builds:** Debug builds and `--test` releases have no address and never look. `--demo-updates` gives a demo an address on `http://localhost`.
 
 ## Stages
 
@@ -375,11 +362,11 @@ Built, and tested with invented accounts, a stand-in app and small signed apps:
 - Taking over an account. This is for any account that opens from an app we didn't make, and only while the account is closed.
 - Removing an account, except the default one, because the original Claude would add it again.
 - The General page and the first-run setup. Closing the setup skips the other steps.
-- [Sparkle](https://sparkle-project.org) 2.11.1. A build without a feed address and a public key never starts it. Automatic checks are on by default in a build that has both.
+- The check for a [newer version](#newer-versions). It is on by default, in a release only.
 
 The login item and the App Management permission aren't tested yet.
 
-An update with Sparkle is tested between two ad hoc builds in demo mode, with a throwaway key and a feed on the same Mac. The app installed the update, quit and started again. It refused a changed feed and a changed disk image. The menu bar notice opened Sparkle's window and went away after the window closed, tested without real clicks. An installed copy of 0.1.0-rc.2 also updated itself to 0.2.0 from the feed on GitHub.
+The check for a newer version is tested in demo mode with a manifest on the same Mac, and not yet with a release on GitHub.
 
 Test:
 
@@ -391,7 +378,7 @@ Test:
 
 Before the release:
 
-- [x] Make the repository public, and create the [update keys](#update-feed).
+- [x] Make the repository public.
 - [x] Describe the app as unofficial. The README does.
 - [x] Credit MultiClaude and Juggler in the README.
 

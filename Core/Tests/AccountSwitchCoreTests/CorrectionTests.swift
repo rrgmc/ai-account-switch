@@ -276,24 +276,6 @@ struct GeneralSettingsTests {
         #expect(!SetupModel.isNeeded(isSetUp: false, startedByLink: true))
         #expect(!SetupModel.isNeeded(isSetUp: true, startedByLink: false))
     }
-
-    @Test func updatesNeedAFeedAndAKey() {
-        let key = Data(repeating: 7, count: 32).base64EncodedString(), feed = "https://example.com/appcast.xml"
-        #expect(UpdateSource(feed: feed, publicKey: key, build: .real) == .feed(URL(string: feed)!))
-        #expect(UpdateSource(feed: feed, publicKey: key, build: .test) == .testBuild)
-        for (feed, key) in [("", ""), (feed, ""), ("", key), ("http://example.com/x", key), (feed, "short"), ("https:", key)] {
-            #expect(UpdateSource(feed: feed, publicKey: key, build: .real) == .notConfigured)
-        }
-        #expect(UpdateSource(feed: nil, publicKey: nil, build: .real) == .notConfigured)
-    }
-
-    @Test func aTestOfUpdatesTakesOnlyAFeedOnThisMac() {
-        let key = Data(repeating: 7, count: 32).base64EncodedString(), feed = "http://localhost:8000/appcast.xml"
-        #expect(UpdateSource(feed: feed, publicKey: key, build: .testOfUpdates) == .feed(URL(string: feed)!))
-        for feed in ["https://example.com/appcast.xml", "http://example.com/appcast.xml", "http://localhost.example.com/x"] {
-            #expect(UpdateSource(feed: feed, publicKey: key, build: .testOfUpdates) == .notConfigured)
-        }
-    }
 }
 
 @MainActor

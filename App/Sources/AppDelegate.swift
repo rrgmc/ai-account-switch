@@ -107,9 +107,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         let isDemo = environment.isDemo, demo = options?.demo
+        // Only a release has the address of the real manifest in its Info.plist.
+        let released = (Bundle.main.object(forInfoDictionaryKey: "UpdateManifestURL") as? String).flatMap(URL.init)
+        let updates = Updates(
+            manifest: isDemo ? demo?.updateManifest : released, currentVersion: Bundle.main.version,
+            settings: directory.settings, log: Log.write)
         let general = GeneralSettings(
             login: StartAtLogin(item: environment.loginItem, log: Log.write),
-            control: ControlAccess(directory: directory, runtime: environment.runtime), updates: Updates(demo: demo))
+            control: ControlAccess(directory: directory, runtime: environment.runtime), updates: updates)
         let setup = SetupWindowController(directory: directory, receiver: receiver, general: general, isDemo: isDemo)
         let settings = SettingsWindowController(
             directory: directory, receiver: receiver, manager: manager, general: general, isDemo: isDemo,
@@ -124,11 +129,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.setup = setup
         statusItem = StatusItemController(
             directory: directory, coordinator: coordinator, receiver: receiver, corrector: corrector,
-            settings: settings, setup: setup, updates: general.updates, isDemo: isDemo)
+            settings: settings, setup: setup, updates: updates, isDemo: isDemo)
         NSApp.mainMenu = .forWindows
         hasFinishedLaunching = true
         processesChanged()
         Task { await receiver.start() }
+        Task { await updates.run() }
         if demo?.makesCopies == true {
             Task { for account in directory.accounts { await manager.giveCopy(to: account.id) } }
         }
