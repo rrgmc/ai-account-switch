@@ -415,8 +415,12 @@ Built, and tested with invented accounts and a second stand-in app:
 - Finding a chat's account by the names of the files in its code folder. This also finds closed chats. When the search isn't complete within a second, we ask.
 - With real processes of the stand-in: reading both folders from the environment, choosing the account of a link, finding the account of a chat, and correcting a start without folders. Handing over the link wasn't tested, because macOS had not allowed this build to do it. The code for it is the same as for Claude.
 
-The original ChatGPT ran twice at the same time with empty folders, opened with the settings that this app passes. It wasn't signed in, and this app didn't open it.
-- With this app and a real ChatGPT: the existing account was found as `default-chatgpt`, a second account was created and opened from its own copy, and macOS gave the permission to send links.
+Tested with a real ChatGPT:
+
+- The original ran twice at the same time with empty folders, opened with the settings that this app passes. It wasn't signed in, and this app didn't open it.
+- With this app, the existing account was found as `default-chatgpt`, a second account was created and opened from its own copy, and macOS gave the permission to send links.
+
+We have only one ChatGPT account, so the open tests wait for somebody who has two. They aren't a condition for a release.
 
 Test:
 

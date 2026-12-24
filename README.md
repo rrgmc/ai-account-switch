@@ -17,7 +17,7 @@ Use several Claude or ChatGPT desktop accounts on one Mac, side by side. AI Acco
 
 This is an unofficial app. Anthropic and OpenAI didn't make it and don't endorse it. The screenshots show invented accounts.
 
-**ChatGPT is new.** It comes with the version after 0.4.0, and it isn't tested with real ChatGPT accounts yet.
+**ChatGPT is new.** It comes with the version after 0.4.0, and it isn't tested with two signed-in ChatGPT accounts yet. If you use two, please [say how it works for you](https://github.com/rrgmc/ai-account-switch/issues).
 
 ## Install
 
