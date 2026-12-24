@@ -67,7 +67,7 @@ A copy started without its arguments opens the **default** account's data under 
 
 Juggler and MultiClaude both watch for this, quit the copy and reopen it correctly. (Tested: Juggler's log shows one such repair.) The repair works only while the tool is running, so Juggler's authors advise against starting accounts from the Dock.
 
-`NSWorkspace.willLaunchApplicationNotification` comes before the app's first window, and its arguments can be read then. In our test, the wrong window was visible for less than 50 ms. (Tested with a stand-in app)
+`NSWorkspace.willLaunchApplicationNotification` comes before the app's first window, and its arguments can be read then. In our test, the wrong window was visible for less than 0.1 seconds. (Tested with a stand-in app)
 
 **Idea:** offer a small launcher app for the Dock that starts the account with the right folders, even when our app isn't running. MultiClaude does this. While the account is open, the Dock then shows the running copy as a second icon. We decided against it for that reason, and correct the start instead, as Juggler does.
 

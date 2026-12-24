@@ -332,7 +332,7 @@ Built, and tested with invented accounts, a stand-in app and small signed apps:
 - Creating accounts. The ID and the folders follow the name until the user edits them. We refuse a folder that another account uses, and one inside or around it. A failure leaves no account and no copy.
 - Making, refreshing and marking the copies. We check the signature of each new copy before we use it. When macOS refuses the icon, the account still gets its copy, and the Accounts page says what to do.
 - Making a deleted copy again, just before its account opens.
-- Correcting starts from the Dock. With the stand-in, the wrong window was visible for 29 to 47 ms, and the right one appeared about 0.3 seconds later, or 0.5 seconds when the copy was also refreshed. Claude is larger, so expect more.
+- Correcting starts from the Dock. With the stand-in, the wrong window was visible for 29 to 82 ms, and the right one appeared about 0.3 seconds later, or 0.5 seconds when the copy was also refreshed. Claude is larger, so expect more.
 - Taking over an account. This is for any account that opens from an app we didn't make, and only while the account is closed.
 - Removing an account, except the default one, because the original Claude would add it again.
 - The General page and the first-run setup. Closing the setup skips the other steps.
