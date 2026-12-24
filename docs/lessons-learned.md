@@ -292,6 +292,28 @@ We looked at Google's Antigravity app, version 2.42.0, and left it out. We didn'
 
 **Decision:** build it in Swift with AppKit and SwiftUI. Most of the hard parts are macOS features: Apple Events, app activation, default apps and custom icons. Juggler shows that Tauri (Rust with a web interface) also works.
 
+## Terms and names
+
+Read on 24 December 2026. This is a summary by the project, not legal advice. The terms can change, so read them again before relying on this.
+
+### Several accounts
+
+| | Anthropic | OpenAI |
+| --- | --- | --- |
+| Several accounts for one person | The [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) don't mention it. One phone number can verify [at most three accounts](https://support.claude.com/en/articles/8287232-verify-your-phone-number) | Allowed. The Help Center says that you can have [more than two](https://help.openai.com/articles/20001068) |
+| Limit for one device | None found | [Paid personal plans have one](https://help.openai.com/en/articles/20001559-understanding-card-and-device-limits-in-chatgpt), without a published number. Free, Business, Enterprise and Edu plans don't count |
+| Avoiding limits or bans | The [Usage Policy](https://www.anthropic.com/legal/aup) forbids several accounts for avoiding detection or product guardrails, and another account for avoiding a ban. It doesn't name usage limits | The [Terms of Use](https://openai.com/policies/row-terms-of-use/) forbid circumventing rate limits or restrictions |
+| Sharing an account | Forbidden | Forbidden |
+
+- We don't know whether ChatGPT counts each data folder as a device of its own.
+- We found no rule about a local copy of the Claude app. OpenAI's terms forbid copying or modifying its "Services", which include its software. They don't say whether this covers a second copy on the same Mac.
+
+### Names and logos
+
+- Anthropic's Consumer Terms ask for written permission to use its name or logos with other products. Its [Trademark Guidelines](https://www.anthropic.com/legal/trademark-guidelines) forbid changing the logos. Neither page has an exception for naming Claude in a plain description.
+- OpenAI's [brand guidelines](https://openai.com/brand/) forbid changing its logos and designing a similar one. An app that works with OpenAI needs its own name, logo and design.
+- Both forbid suggesting that they sponsor or endorse an app.
+
 ## Test first
 
 These answers affect the design, so get them before building much. [Design](design.md#stages) says in which stage we test the first five. The last one isn't planned, because the design uses `--user-data-dir`.
