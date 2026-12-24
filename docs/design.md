@@ -45,7 +45,7 @@ Each account has:
 | App folder | `~/Library/Application Support/Claude-Work` | |
 | Code folder | `~/.claude-work` | Always set, and always shown |
 
-The default account uses the original `Claude.app`, `~/Library/Application Support/Claude` and `~/.claude`. The original is `Claude.app` in `/Applications` or `~/Applications`.
+In this document, the default account is the one that uses the original `Claude.app`, `~/Library/Application Support/Claude` and `~/.claude`. Only in [account links](#account-ids) and in the settings, the user can choose another one as "default". The original is `Claude.app` in `/Applications` or `~/Applications`.
 
 A folder that is the default one isn't passed when the account is opened, because Claude Code [keeps a file elsewhere](lessons-learned.md#two-folders-per-account) when its variable is set.
 
@@ -55,6 +55,8 @@ A folder that is the default one isn't passed when the account is opened, becaus
 - The app makes the ID from the account's name. When the ID is taken, it adds a number.
 - IDs are unique across all apps, so a ChatGPT account could be `work-chatgpt`.
 - Renaming an account doesn't change its ID. The user can edit the ID, and the app warns that links with the old one will stop working.
+- `default` in an account link means the account that the user marked as default, besides the account's own ID. Until the user marks one, it is the account of the original app. Each app has its own default account, and the app of the real link decides. The mark is a private setting, and it changes nothing for plain links.
+- Only the account that is the default one can get the ID `default`. While an account has that ID, no other can be marked, because links with its own ID would go elsewhere. When its ID changes, it stays the default one.
 - The same ID can be used on several Macs, so that one link works on all of them.
 
 ### The accounts file
@@ -247,7 +249,7 @@ After a choice, a small message says what happened:
 
 ### Settings window
 
-- **Accounts:** name, ID, color, Dock icon and both folders of each account, with buttons to copy its account link and show its folders. The page also creates and removes accounts. Removing one moves our own copy to the Trash and never touches the folders. The page has a constant height, and the details scroll.
+- **Accounts:** name, ID, color, Dock icon and both folders of each account, and which one is the default for account links, with buttons to copy its account link and show its folders. The page also creates and removes accounts. Removing one moves our own copy to the Trash and never touches the folders. The page has a constant height, and the details scroll.
 - **Links:** which app receives the Claude links, and the rule of each group.
 - **General:** start at login, permission to control Claude, and check for updates. When a newer version is known, the page shows its notes and the buttons "Download…" and "Skip this version". Turning off start at login warns that Dock icons may then open the wrong account.
 

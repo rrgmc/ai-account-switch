@@ -5,10 +5,13 @@ import Testing
 struct DecisionTests {
     let accounts = [account("home"), account("work"), account("else", app: "other")]
 
-    func decide(_ text: String, open: Set<String> = [], accounts: [Account]? = nil) throws -> Decision {
+    func decide(
+        _ text: String, open: Set<String> = [], accounts: [Account]? = nil, marked: [String: AccountID] = [:]
+    ) throws -> Decision {
         let link = try #require(AccountLink(RawLink("ai-account-switch://open/" + text)))
         return .decide(link, in: DecisionContext(
-            catalog: catalog, accounts: accounts ?? self.accounts, open: Set(open.compactMap { AccountID($0) })))
+            catalog: catalog, accounts: accounts ?? self.accounts, open: Set(open.compactMap { AccountID($0) }),
+            defaultAccounts: marked))
     }
 
     let home = AccountID("home")!, work = AccountID("work")!, other = AccountID("else")!
@@ -36,6 +39,49 @@ struct DecisionTests {
             Question(kind: kind, accounts: [home, work], notice: .unknownAccount)))
         #expect(try decide("nobody") == .ask(
             Question(kind: nil, accounts: [home, work, other], notice: .unknownAccount)))
+    }
+
+    @Test func defaultNamesTheDefaultAccountWhateverItsID() throws {
+        let accounts = [account("home"), originalAccount("work")]
+        let chat = "claude://claude.ai/chat/1"
+        for name in ["default", "work"] {
+            #expect(try decide("\(name)/\(chat)", open: ["work"], accounts: accounts) == .send(work))
+            #expect(try decide("\(name)/\(chat)", accounts: accounts) == .openThenSend(work))
+            #expect(try decide(name, accounts: accounts) == .show(work))
+        }
+        let signIn = "claude://claude.ai/magic-link"
+        #expect(try decide("default/" + signIn, open: ["work"], accounts: accounts) == .ask(Question(
+            kind: SupportedApp.claude.kind(of: RawLink(signIn)), accounts: [home, work],
+            preselection: Preselection(account: work, reason: .namedByLink))))
+    }
+
+    @Test func markedAccountIsTheDefault() throws {
+        let accounts = [account("home"), originalAccount("work")]
+        let chat = "claude://claude.ai/chat/1"
+        #expect(try decide("default/" + chat, accounts: accounts, marked: ["claude": home]) == .openThenSend(home))
+        #expect(try decide("work/" + chat, accounts: accounts, marked: ["claude": home]) == .openThenSend(work))
+        let gone = ["claude": AccountID("gone")!]
+        #expect(try decide("default/" + chat, accounts: accounts, marked: gone) == .openThenSend(work))
+        // A mark of one app doesn't count for another.
+        #expect(try decide("default/" + chat, accounts: accounts, marked: ["other": home]) == .openThenSend(work))
+    }
+
+    @Test func defaultFollowsTheAppOfTheLink() throws {
+        let accounts = [originalAccount("work"), originalAccount("else", app: otherApp)]
+        #expect(try decide("default/claude://claude.ai/chat/1", accounts: accounts) == .openThenSend(work))
+        #expect(try decide("default/other://threads/1", accounts: accounts) == .openThenSend(other))
+        #expect(try decide("default", accounts: accounts) == .show(work))
+    }
+
+    @Test func defaultWithoutADefaultAccountAsks() throws {
+        #expect(try decide("default") == .ask(
+            Question(kind: nil, accounts: [home, work, other], notice: .unknownAccount)))
+    }
+
+    @Test func anAccountThatAlreadyHasTheIDDefaultKeepsItsLinks() throws {
+        let accounts = [originalAccount("work"), account("default")]
+        #expect(try decide("default", accounts: accounts) == .show(.default))
+        #expect(try decide("default", accounts: accounts, marked: ["claude": work]) == .show(.default))
     }
 
     @Test func linkOfAnotherAppAsksForThatApp() throws {

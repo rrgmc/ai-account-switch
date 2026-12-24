@@ -15,7 +15,9 @@ public struct AccountRegister: Equatable, Sendable {
     ///
     /// Nil when the account is new and its Claude Code folder can't be read. Saving a guess could
     /// send other programs' links to the wrong account.
-    public mutating func record(_ found: FoundAccount, app: SupportedApp) -> AccountID? {
+    ///
+    /// With `hasDefault`, another account is the default one, so this one can't get the ID "default".
+    public mutating func record(_ found: FoundAccount, app: SupportedApp, hasDefault: Bool = false) -> AccountID? {
         let key = FolderKey(found.appFolder)
         if let index = accounts.firstIndex(where: { $0.app == found.app && FolderKey($0.appFolder) == key }) {
             // A missing setting doesn't replace a known folder. Another tool may have opened the
@@ -31,7 +33,9 @@ public struct AccountRegister: Equatable, Sendable {
         case .unreadable: return nil
         }
         let name = found.isDefault ? "Default" : Self.name(forAppFolder: found.appFolder, app: app)
-        let id = AccountID(name: name, taken: Set(accounts.map(\.id)))
+        // Links with "default" go to the default account, so no other account gets that ID.
+        let taken = Set(accounts.map(\.id)).union(found.isDefault && !hasDefault ? [] : [.default])
+        let id = AccountID(name: name, taken: taken)
         accounts.append(Account(
             id: id, name: name, app: found.app, appFolder: found.appFolder, codeFolder: codeFolder))
         appPaths[id] = found.appPath

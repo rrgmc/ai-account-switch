@@ -127,7 +127,7 @@ public final class AccountManager {
     // MARK: Copies
 
     public func copyState(of account: Account) -> CopyState {
-        guard !directory.isDefault(account) else { return .original }
+        guard !directory.usesOriginalApp(account) else { return .original }
         guard let copy = directory.ownCopy(of: account.id), copies.isOurs(copy.path) else { return .otherApp }
         guard copies.exists(copy.path) else { return .missing }
         return needsWork(account, copy) ? .oursChangesLater : .ours
@@ -139,7 +139,7 @@ public final class AccountManager {
     /// Two apps must not use one folder at the same time, so the account must be closed.
     @discardableResult
     public func giveCopy(to id: AccountID) async -> CopyProblem? {
-        guard let account = directory.account(id), !directory.isDefault(account),
+        guard let account = directory.account(id), !directory.usesOriginalApp(account),
               let app = directory.catalog.app(id: account.app)
         else { return .notOurs }
         return await perform(.copying, on: account) { (account) throws(CopyProblem) in
@@ -254,7 +254,7 @@ public final class AccountManager {
     /// Moves our copy to the Trash and forgets the account. Its folders are never touched.
     @discardableResult
     public func remove(_ id: AccountID) async -> CopyProblem? {
-        guard let account = directory.account(id), !directory.isDefault(account) else { return .notOurs }
+        guard let account = directory.account(id), !directory.usesOriginalApp(account) else { return .notOurs }
         return await perform(.removing, on: account) { (account) throws(CopyProblem) in
             try self.removeNow(account)
         }
