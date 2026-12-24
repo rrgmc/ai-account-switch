@@ -45,7 +45,7 @@ The demo can write a picture of each window to a folder:
 open -n -W -a "$PWD/build/Build/Products/Debug/AI Account Switch.app" --args --demo --demo-render /tmp/windows
 ```
 
-The README uses these pictures, in a light and a dark form. After a change to one of these windows, copy them again:
+The README and the website use these pictures, in a light and a dark form. After a change to one of these windows, copy them again:
 
 | Picture | File in `docs/screenshots` |
 | --- | --- |
@@ -59,6 +59,17 @@ The README uses these pictures, in a light and a dark form. After a change to on
 iconutil -c iconset "build/Build/Products/Debug/AI Account Switch.app/Contents/Resources/AppIcon.icns" -o build/AppIcon.iconset
 cp "build/AppIcon.iconset/icon_128x128@2x.png" icon/ai-account-switch-256.png
 ```
+
+## Website
+
+`site` holds the [website](https://rrgmc.github.io/ai-account-switch/). It has no build step. The script `scripts/site.sh` puts it together with the icon and the screenshots, which aren't copied in the repository. To see it on your Mac, run these commands and open `http://localhost:8000`:
+
+```bash
+bash scripts/site.sh build/site
+python3 -m http.server --directory build/site
+```
+
+A push to `master` that changes the site, the icon or a screenshot starts the [Pages workflow](../.github/workflows/pages.yml), which publishes it.
 
 ## Release
 

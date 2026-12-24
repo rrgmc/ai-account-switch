@@ -2,6 +2,8 @@
 
 # AI Account Switch
 
+[Website](https://rrgmc.github.io/ai-account-switch/) · [Download](https://github.com/rrgmc/ai-account-switch/releases/latest)
+
 Use several Claude or ChatGPT desktop accounts on one Mac, side by side. AI Account Switch is a menu bar app that gives each account its own app, and it opens each link in the right account.
 
 <picture>
@@ -10,7 +12,7 @@ Use several Claude or ChatGPT desktop accounts on one Mac, side by side. AI Acco
 </picture>
 
 - **All accounts at once.** Each account stays signed in, with its own chats, connectors and coding sessions.
-- **One Dock icon for each account.** Each has the color and first letter of its account.
+- **One Dock icon for each account.** The accounts that you add show their color and first letter on it.
 - **Links open in the right account.** When the app can't tell which account a link is for, it asks you.
 
 This is an unofficial app. Anthropic and OpenAI didn't make it and don't endorse it. The screenshots show invented accounts.

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Account Switch: several Claude or ChatGPT accounts on one Mac</title>
+<meta name="description" content="A macOS menu bar app that gives each Claude or ChatGPT desktop account its own app and Dock icon, and opens each link in the right account.">
+<meta property="og:title" content="AI Account Switch">
+<meta property="og:description" content="Use several Claude or ChatGPT desktop accounts on one Mac, side by side.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rrgmc.github.io/ai-account-switch/">
+<meta property="og:image" content="https://rrgmc.github.io/ai-account-switch/icon.png">
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="./"><img src="icon.png" width="36" height="36" alt="">AI Account Switch</a>
+  <nav>
+    <a href="#accounts">Accounts</a>
+    <a href="#links">Links</a>
+    <a href="#install">Install</a>
+    <a class="keep" href="https://github.com/rrgmc/ai-account-switch">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<section class="hero">
+  <div class="words">
+    <h1>All your accounts, open at once</h1>
+    <p>Use several Claude or ChatGPT desktop accounts on one Mac. AI Account Switch gives each account its own app and Dock icon, and opens each link in the right account.</p>
+    <a class="button" id="download" href="https://github.com/rrgmc/ai-account-switch/releases/latest">Download for macOS</a>
+    <p class="small" id="release">macOS 14 or later, on Apple silicon or Intel. Free and open source. ChatGPT support comes with the version after 0.4.0.</p>
+  </div>
+  <picture class="shot">
+    <source media="(prefers-color-scheme: dark)" srcset="screenshots/menu-dark.png">
+    <img src="screenshots/menu-light.png" width="644" height="756" alt="The menu, with three Claude accounts and two ChatGPT accounts, and whether each one is open.">
+  </picture>
+</section>
+
+<section class="facts">
+  <div>
+    <h2>Stay signed in</h2>
+    <p>Each account keeps its own sign-in, chats, connectors and coding sessions. You never sign out to change accounts.</p>
+  </div>
+  <div>
+    <h2>Know which is which</h2>
+    <p>Each account has a color and a letter in the menu. The accounts that you add show them on their Dock icons too.</p>
+  </div>
+  <div>
+    <h2>One click away</h2>
+    <p>The menu shows which accounts are open. Click one to open it or bring it forward.</p>
+  </div>
+</section>
+
+<section class="split" id="accounts">
+  <div class="words">
+    <h2>Add an account with a name and a color</h2>
+    <p>The app makes a copy of Claude or ChatGPT for the account and fills in the rest. Open the account, sign in once, and keep it in the Dock if you like.</p>
+    <p>The copy isn't changed inside, so its original signature stays valid. When you remove an account, its copy goes to the Trash. Its folders stay on your Mac, with the sign-in and the sessions.</p>
+  </div>
+  <picture class="shot">
+    <source media="(prefers-color-scheme: dark)" srcset="screenshots/new-account-dark.png">
+    <img src="screenshots/new-account-light.png" width="1424" height="1064" loading="lazy" alt="The form for a new account, with its name, color, ID and two folders.">
+  </picture>
+</section>
+
+<section class="links" id="links">
+  <div class="words">
+    <h2>Each link finds its account</h2>
+    <p>macOS sends every Claude link to one app, whichever account it is for. AI Account Switch can receive these links and pass each one on. This is optional.</p>
+  </div>
+  <div class="columns">
+    <ul class="routes">
+      <li>
+        <b>A Claude Code session, or an existing ChatGPT chat</b>
+        <span><i class="work">W</i> Opens in the account that has it</span>
+      </li>
+      <li>
+        <b>Another chat or project</b>
+        <span><i class="ask">?</i> Asks you, and can remember your answer</span>
+      </li>
+      <li>
+        <b>A sign-in, a connector or an unknown link</b>
+        <span><i class="ask">?</i> Always asks, because only you know which account it is for</span>
+      </li>
+    </ul>
+    <picture class="shot">
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/chooser-dark.png">
+      <img src="screenshots/chooser-light.png" width="784" height="602" loading="lazy" alt="The question for a chat link, with the accounts Personal, Work and Client, and the choice to remember the answer.">
+    </picture>
+  </div>
+  <div class="programs">
+    <h3>Links from other programs</h3>
+    <p>A link can also name its account. If a program lets you set the address that it opens, you can send its links to one account:</p>
+    <pre tabindex="0"><code>ai-account-switch://open/work/claude://claude.ai/new</code></pre>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <h2>Install</h2>
+  <ol>
+    <li>Download the disk image of the <a href="https://github.com/rrgmc/ai-account-switch/releases/latest">newest version</a>.</li>
+    <li>Open it, and drag AI Account Switch to Applications.</li>
+    <li>Start the app, and look for its icon in the menu bar. The setup shows the accounts that it found.</li>
+  </ol>
+  <dl>
+    <div>
+      <dt>Does it work with ChatGPT?</dt>
+      <dd>ChatGPT support is new. It comes with the version after 0.4.0, and it isn't tested with real ChatGPT accounts yet.</dd>
+    </div>
+    <div>
+      <dt>Why should it start at login?</dt>
+      <dd>When you open an account from the Dock, its app can start with the wrong account. AI Account Switch corrects this, but only while it runs.</dd>
+    </div>
+    <div>
+      <dt>Is it an official app?</dt>
+      <dd>No. Anthropic and OpenAI didn't make it and don't endorse it. The app is signed and notarized, and its <a href="https://github.com/rrgmc/ai-account-switch">source code</a> is public.</dd>
+    </div>
+  </dl>
+</section>
+</main>
+
+<footer>
+  <span>The screenshots show invented accounts.</span>
+  <a href="https://github.com/rrgmc/ai-account-switch#readme">Guide</a>
+  <a href="https://github.com/rrgmc/ai-account-switch/blob/master/CHANGELOG.md">Changes</a>
+  <a href="https://github.com/rrgmc/ai-account-switch/issues">Report a problem</a>
+  <a href="https://github.com/rrgmc/ai-account-switch/blob/master/LICENSE">MIT License</a>
+</footer>
+
+<script src="release.js"></script>
+</body>
+</html>
