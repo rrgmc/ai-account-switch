@@ -1,8 +1,10 @@
 # Design
 
-AI Account Switch is a macOS menu bar app for people who use several Claude desktop accounts on one Mac. It gives each account its own Claude app, and it sends each link to the right account.
+AI Account Switch is a macOS menu bar app for people who use several Claude or ChatGPT desktop accounts on one Mac. It gives each account its own app, and it sends each link to the right account.
 
-This document says what we will build. [Lessons learned](lessons-learned.md) says how Claude, Juggler and MultiClaude behave, and how sure we are of each fact. Stages 1 to 3 are built, and their tests with a real Claude have begun. Stage 4 isn't built yet.
+This document says what we will build. [Lessons learned](lessons-learned.md) says how Claude, Juggler and MultiClaude behave, and how sure we are of each fact. Stages 1 to 3 are built, and their tests with a real Claude have begun. Stage 4 is built, and isn't tested with a real ChatGPT yet.
+
+Most sections say "Claude", which came first. They apply to each [supported app](#supported-apps) with its own accounts, links, rules and permission.
 
 ## Decisions
 
@@ -53,7 +55,7 @@ A folder that is the default one isn't passed when the account is opened, becaus
 
 - An ID has 1 to 32 lowercase letters, digits and hyphens. It starts with a letter or a digit.
 - The app makes the ID from the account's name. When the ID is taken, it adds a number.
-- IDs are unique across all apps, so a ChatGPT account could be `work-chatgpt`.
+- IDs are unique across all apps. When an account of another app has the ID, the app's name is added before a number is tried, as in `work-chatgpt`.
 - Renaming an account doesn't change its ID. The user can edit the ID, and the app warns that links with the old one will stop working.
 - The same ID can be used on several Macs, so that one link works on all of them.
 
@@ -266,15 +268,27 @@ Until the user finishes or closes the setup, the panel has a "Finish setup…" b
 
 Everything specific to one app is in one table, so that another app can be added later:
 
-| | Claude | ChatGPT (stage 4) |
+| | Claude | ChatGPT |
 | --- | --- | --- |
 | Bundle ID | `com.anthropic.claudefordesktop` | `com.openai.codex` |
-| App folder | `--user-data-dir` argument | `CODEX_ELECTRON_USER_DATA_PATH` variable |
+| App folder | `--user-data-dir` argument | `CODEX_ELECTRON_USER_DATA_PATH` variable, and the same folder as `--user-data-dir` |
+| Default folders | `~/Library/Application Support/Claude`, `~/.claude` | `~/Library/Application Support/Codex`, `~/.codex` |
 | Code folder | `CLAUDE_CONFIG_DIR` variable | `CODEX_HOME` variable |
 | Links | `claude://` | `codex://` |
-| Kinds of link | [Listed](lessons-learned.md#kinds-of-link) | To be listed in stage 4 |
+| Kinds of link | [Listed](lessons-learned.md#kinds-of-link) | [Listed](lessons-learned.md#chatgpt-links) |
 
-With more than one app, the panel groups the accounts by app.
+With accounts of more than one app, the panel and the Accounts page group them by app, and the Links page has a switch between the apps. Somebody who uses one app sees nothing of the other.
+
+ChatGPT's links have these groups:
+
+| Group | Default rule | Can be changed |
+| --- | --- | --- |
+| Sign-in and connectors | Ask | No |
+| Unknown | Ask | No |
+| New and shared chats | Ask | Yes, to one account |
+| Existing chats | The account that has the chat | Yes, to ask or to one account |
+
+Links that install something, pair a device or join a team count as unknown, so they always ask.
 
 ### Other apps
 
@@ -392,11 +406,23 @@ Later, and not a condition for the release:
 
 Add ChatGPT to the table of supported apps, with its kinds of link.
 
+Built, and tested with invented accounts and a second stand-in app:
+
+- Each app has its own links to receive, last used account, account before the browser and permission. A process of one app that we can't match to an account doesn't affect the other app's links.
+- Finding a chat's account by the names of the files in its code folder. This also finds closed chats. When the search isn't complete within a second, we ask.
+- With real processes of the stand-in: reading both folders from the environment, choosing the account of a link, finding the account of a chat, and correcting a start without folders. Handing over the link wasn't tested, because macOS had not allowed this build to do it. The code for it is the same as for Claude.
+
+Nobody has started a real ChatGPT through this app yet. What we know about it comes from its code.
+
 Test:
 
 - [ ] Two ChatGPT accounts run at the same time and stay signed in.
 - [ ] We can read a running ChatGPT's folders from its environment.
-- [ ] Repeat the tests of stages 1 to 3 that apply.
+- [ ] A `codex://` link reaches the chosen account, also when the account is closed. Check that 3 seconds are enough.
+- [ ] A connector sign-in finishes in the chosen account.
+- [ ] A link to an existing chat finds its account. This checks the names of the chat files.
+- [ ] A start from the Dock is corrected, also while the default account is open. ChatGPT might hand such a start over to the open default account and quit, and then we see nothing to correct.
+- [ ] ChatGPT updates itself while an account is open, and the account comes back with its folders and icon.
 
 ## Open points
 

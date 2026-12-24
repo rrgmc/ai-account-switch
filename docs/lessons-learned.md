@@ -216,13 +216,33 @@ Opening the link normally would send it back to our own app. Send the "open URL"
 
 ### ChatGPT
 
-Juggler supports the ChatGPT desktop app too. We read version 26.1218.42203 and didn't run a second account. (Code)
+We read version 26.1218.42203 and never started it. Every point here is from its code, unless it says otherwise. (Code)
 
-- Its bundle ID is `com.openai.codex`, and its links start with `codex://`.
-- The `CODEX_ELECTRON_USER_DATA_PATH` environment variable sets the app's folder. `CODEX_HOME` sets the folder for Codex.
-- The folder isn't in the process's arguments. To find the running accounts, read the process's environment. We haven't tried this.
-- Connector sign-ins return at `codex://connector/oauth_callback`, so they need routing as Claude's do.
+- It grew out of the Codex app and keeps its names. Its bundle ID is `com.openai.codex`, and its links start with `codex://`. Its default folders are `~/Library/Application Support/Codex` and `~/.codex`.
+- `CODEX_ELECTRON_USER_DATA_PATH` sets the app folder, and `CODEX_HOME` the code folder. ChatGPT opens a second profile with both variables and with `--user-data-dir` for the same folder, because its browser engine reads the argument. Pass all three.
+- **The sign-in is in the code folder,** in `auth.json`. Two accounts with the same `CODEX_HOME` would share it.
+- To find the running accounts, read the process's environment. This works for a stand-in app. (Tested) We haven't tried it with ChatGPT.
+- With the app folder set, only one process can use a folder, and `CODEX_HOME` is kept. Without it, a `CODEX_HOME` from the user's shell settings wins.
+- Chats are files such as `sessions/2026/12/24/rollout-<time>-<ID>.jsonl` in the code folder, or in `archived_sessions`. They can be compressed, with `.zst` at the end. We haven't seen a real one.
 - It makes itself the default app for its links when it starts.
+- It also opens `https://chatgpt.com` links. macOS gives those to ChatGPT directly, so they never reach our app.
+- It updates itself with Sparkle, in place. That probably removes the icon of a copy, and starts the copy again without its folders. (Idea)
+- Its settings can choose another Dock icon, which then hides ours while the app runs. The choice is shared by all copies.
+- It moves itself to Applications only when it runs from a disk image, so our copies stay where they are.
+
+#### ChatGPT links
+
+| Link | Purpose |
+| --- | --- |
+| `codex://connector/oauth_callback` | Finishes a connector sign-in |
+| `codex://new`, `codex://threads/new` | New chat |
+| `codex://threads/<ID>`, `codex://threads/wake/<ID>` | An existing chat |
+| `codex://chatgpt/share/<ID>`, `codex://shared-thread` | A shared chat |
+| `codex://plugins/install`, `codex://pets/install`, `codex://codex-app/apply-config` | Installs or changes something |
+| `codex://settings/connections/remoteControl/add` | Pairs a device |
+| `codex://teams/<ID>/join` | Joins a team |
+
+There are more, such as `settings`, `skills`, `automations` and `cloud`. Signing in to an account doesn't use a link: the browser answers a server on the Mac.
 
 ### Antigravity
 
