@@ -10,6 +10,7 @@ final class StatusItemController: NSObject {
     private let receiver: LinkReceiver
     private let corrector: StartCorrector
     private let settings: SettingsWindowController
+    private let setup: SetupWindowController
     private let isDemo: Bool
     private var panel: FloatingPanel?
     private var clickMonitor: Any?
@@ -24,13 +25,14 @@ final class StatusItemController: NSObject {
 
     init(
         directory: AccountDirectory, coordinator: LinkCoordinator, receiver: LinkReceiver,
-        corrector: StartCorrector, settings: SettingsWindowController, isDemo: Bool
+        corrector: StartCorrector, settings: SettingsWindowController, setup: SetupWindowController, isDemo: Bool
     ) {
         self.directory = directory
         self.coordinator = coordinator
         self.receiver = receiver
         self.corrector = corrector
         self.settings = settings
+        self.setup = setup
         self.isDemo = isDemo
         super.init()
         item.button?.target = self
@@ -57,7 +59,7 @@ final class StatusItemController: NSObject {
         receiver.check()
         let view = PanelView(
             directory: directory, receiver: receiver, uncorrected: corrector.uncorrected, lastResult: coordinator.lastResult,
-            isDemo: isDemo, actions: PanelView.Actions(
+            isSetupUnfinished: setup.isUnfinished, isDemo: isDemo, actions: PanelView.Actions(
                 show: { [weak self] id in
                     self?.close()
                     self?.coordinator.show(id)
@@ -70,6 +72,10 @@ final class StatusItemController: NSObject {
                 settings: { [weak self] account in
                     self?.close()
                     self?.settings.show(account: account)
+                },
+                setup: { [weak self] in
+                    self?.close()
+                    self?.setup.show()
                 },
                 quit: { [weak self] id in
                     self?.close()

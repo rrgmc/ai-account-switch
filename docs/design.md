@@ -249,6 +249,8 @@ Every step can be skipped and done later in Settings:
 3. Allow our app to control Claude. The text explains why before macOS asks.
 4. Receive Claude links. The text says that this is optional, and names the app that has them now.
 
+Until the user finishes or closes the setup, the panel has a "Finish setup…" button.
+
 ## Supported apps
 
 Everything specific to one app is in one table, so that another app can be added later:

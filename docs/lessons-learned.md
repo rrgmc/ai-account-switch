@@ -89,6 +89,7 @@ macOS sends every `claude://` link to one default app. To route links, our app m
 - **macOS doesn't tell us when the default app changes.** It doesn't announce the start of a menu bar app either, and such an app can take the links. We also look once a minute. (Tested with test apps)
 - **Changing the default app needs no answer from the user.** macOS 27.3 did it at once for a scheme of our own, and for an app with ad hoc signing. (Tested with a test scheme, not with `claude`)
 - **A link brings our normal windows forward.** `open` makes the receiving app active before the app gets the link. We put our windows behind the previous app again. (Tested)
+- **macOS can refuse to activate our app at its start,** and then its windows open behind the others. Without a Dock icon, the user can't find such a window. `orderFrontRegardless()` still leaves it behind the active app, so let it float until our app is active. (Tested with `open -g`)
 - **A link can start our app.** If our app is closed or has crashed while it is the default, macOS opens it to deliver the link. Handle a link that arrives during launch.
 
 ### Being the default app changes account sign-in

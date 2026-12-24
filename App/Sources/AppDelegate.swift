@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.setup = setup
         statusItem = StatusItemController(
             directory: directory, coordinator: coordinator, receiver: receiver, corrector: corrector,
-            settings: settings, isDemo: isDemo)
+            settings: settings, setup: setup, isDemo: isDemo)
         NSApp.mainMenu = .forWindows
         hasFinishedLaunching = true
         processesChanged()
@@ -165,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         lastActivation = .now
+        NSWindow.stopFloating()
         keepWindowsBehind()
     }
 

@@ -96,8 +96,7 @@ final class SettingsWindowController {
         receiver.check()
         general.check()
         if let page { tabs.selectedTabViewItemIndex = page.rawValue }
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        window.showInFront()
     }
 
     /// For the pictures of the windows.
@@ -120,6 +119,25 @@ final class AccountSelection {
         id = account
         draft = nil
         created = nil
+    }
+}
+
+extension NSWindow {
+    /// macOS can refuse to activate our app, for example when it starts in the background. The window
+    /// would then open behind the active app, and without a Dock icon the user couldn't find it. So it
+    /// floats until our app is active.
+    func showInFront() {
+        if !NSApp.isActive { level = .floating }
+        NSApp.activate()
+        makeKeyAndOrderFront(nil)
+        orderFrontRegardless()
+    }
+
+    /// Ends the floating of all windows that `showInFront` showed.
+    static func stopFloating() {
+        for window in NSApp.windows where window.styleMask.contains(.titled) && window.level == .floating {
+            window.level = .normal
+        }
     }
 }
 

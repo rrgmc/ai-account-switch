@@ -11,6 +11,9 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
     private let isDemo: Bool
     private var window: NSWindow?
 
+    /// The user hasn't finished or closed the setup.
+    var isUnfinished: Bool { !directory.settings.value.isSetUp }
+
     init(directory: AccountDirectory, receiver: LinkReceiver, general: GeneralSettings, isDemo: Bool) {
         self.directory = directory
         self.receiver = receiver
@@ -22,8 +25,7 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
         general.check()
         let window = window ?? makeWindow()
         self.window = window
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        window.showInFront()
     }
 
     private func makeWindow() -> NSWindow {
