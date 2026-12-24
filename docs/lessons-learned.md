@@ -249,6 +249,7 @@ We looked at Google's Antigravity app, version 2.42.0, and left it out. We didn'
 - Add a demo mode with invented accounts, for screenshots and interface tests.
 - Test with windows on different Spaces. A test on one Space misses problems.
 - macOS refuses to load Sparkle in an app that has an ad hoc signature and the hardened runtime. Use the hardened runtime only with a Developer ID. (Tested)
+- `SecStaticCodeCheckValidity` waits for work on other threads. Called from Swift tasks, a few checks at once can take every thread that Swift has for tasks, and none of them finishes. It happened on GitHub's Mac with 3 processors. Call it from a dispatch queue of your own. (Tested)
 - Sparkle's `generate_appcast` only warns when the app has another public key than the private key it signs with. It then writes the update without a signature, so check the result. (Tested)
 - Stapling changes the disk image. Sign it for Sparkle afterwards.
 - Sparkle starts the updated app without arguments. An update test therefore needs Debug builds, which are demos by default. A Release build would open the real accounts. (Tested)

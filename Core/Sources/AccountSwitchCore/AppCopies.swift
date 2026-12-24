@@ -11,6 +11,10 @@ public final class AppCopies: CopyStore {
     /// Where the copies are, below the home folder.
     public nonisolated static let folderName = "Applications/AI Account Switch"
     private nonisolated static let temporaryPrefix = ".new-"
+    /// Makes the copies one at a time, and not in a task. Checking the signature of a large app takes a
+    /// moment, and waits for other threads. In tasks, a few checks at once can take all the threads
+    /// that Swift has for tasks, and then none of them ever finishes.
+    private nonisolated static let queue = DispatchQueue(label: "com.rrgmc.ai-account-switch.copies", qos: .userInitiated)
 
     public let folder: String
     private let catalog: AppCatalog
@@ -63,10 +67,13 @@ public final class AppCopies: CopyStore {
         guard let original = original(of: app) else { throw .originalMissing }
         let folder = folder
         let temporary = "\(folder)/\(Self.temporaryPrefix)\(UUID().uuidString)"
-        // Checking the signature of a large app takes a moment.
-        let result = await Task.detached { () -> Result<Void, CopyProblem> in
-            Result { () throws(CopyProblem) in try Self.clone(original, to: temporary, in: folder) }
-        }.value
+        let result: Result<Void, CopyProblem> = await withCheckedContinuation { done in
+            Self.queue.async {
+                done.resume(returning: Result { () throws(CopyProblem) in
+                    try Self.clone(original, to: temporary, in: folder)
+                })
+            }
+        }
         try result.get()
         return PreparedCopy(path: temporary, hasIcon: setIcon(icon, original, temporary))
     }

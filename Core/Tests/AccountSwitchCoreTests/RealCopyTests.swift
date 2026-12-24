@@ -147,7 +147,7 @@ struct RealCopyTests {
         let replacing = Task.detached {
             while !Task.isCancelled {
                 renamex_np(other, original, UInt32(RENAME_SWAP))
-                usleep(200)
+                try? await Task.sleep(for: .microseconds(200))
             }
         }
         for _ in 0..<20 {
@@ -161,6 +161,18 @@ struct RealCopyTests {
         }
         replacing.cancel()
         await replacing.value
+        #expect(names(copies.folder).isEmpty)
+    }
+
+    /// Each check of a signature waits for other threads. When the checks held all the threads of
+    /// Swift's tasks, none of them could finish.
+    @Test func manyCopiesAtOnceAreAllMade() async throws {
+        let copies = copies, app = app, icon = icon
+        let count = ProcessInfo.processInfo.activeProcessorCount * 2
+        try await withThrowingTaskGroup { group in
+            for _ in 0..<count { group.addTask { try await copies.prepare(app, icon: icon) } }
+            for try await copy in group { copies.discard(copy) }
+        }
         #expect(names(copies.folder).isEmpty)
     }
 
