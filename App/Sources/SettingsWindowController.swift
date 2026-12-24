@@ -61,7 +61,7 @@ final class SettingsWindowController {
     private let selection = AccountSelection()
     private let tabs = NSTabViewController()
     private lazy var window: NSWindow = {
-        let window = NSWindow(contentViewController: tabs)
+        let window = StandardWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false

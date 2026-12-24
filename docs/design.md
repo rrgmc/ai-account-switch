@@ -230,7 +230,7 @@ The menu bar keeps its own single-color symbol.
 
 ### Link chooser
 
-- It is a floating window of its own. It never opens the settings window or brings it forward. If a link starts our app, only the chooser appears.
+- It is a floating window of its own. It never opens the settings window or brings it forward. If a link starts our app, only the chooser appears. The settings and the setup also give up the keyboard while another app is active, because macOS would raise them for a moment with each link.
 - The title says what the link is for, such as "Finish connecting a connector".
 - It lists the accounts of the link's app, open ones first. Closed ones say "Closed, opens first".
 - The preselected account is highlighted, with its reason.
