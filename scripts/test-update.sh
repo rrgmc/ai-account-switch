@@ -3,6 +3,7 @@
 # on this Mac.
 #
 #   bash scripts/test-update.sh          installs the update without a click, and checks that the new version starts
+#                                        First it checks that the menu bar shows the update.
 #   bash scripts/test-update.sh --show   shows the General page, to click through the update
 #
 # Both are Debug builds, so the updated app also starts as a demo, and they declare the test scheme.
@@ -82,11 +83,27 @@ wait_for 10 "the start of the web server" curl -fs -o /dev/null "http://localhos
 
 if $show; then
   open -n -a "$app" --args --demo-updates --demo-settings general
-  echo "Click Check now. Press Return here to end the test."
+  echo "Click the menu bar icon and Show update, or Check now. Press Return here to end the test."
   read -r
   echo "The installed version is $(plist CFBundleShortVersionString "$app")."
   exit 0
 fi
+
+# A scheduled check shows its result only in the menu bar, and installs nothing.
+start=$(date '+%Y-%m-%d %H:%M:%S')
+open -n -a "$app" --args --demo-updates
+shows_notice() {
+  /usr/bin/log show --start "$start" --predicate \
+    "processImagePath BEGINSWITH '$app' AND subsystem == 'com.rrgmc.ai-account-switch'" \
+    | grep -q "Showing the update notice"
+}
+wait_for 15 "the update notice" shows_notice
+[ "$(plist CFBundleVersion "$app")" = 1 ] || fail "the update was installed without a question"
+kill "$(app_pid)"
+app_has_ended() { [ -z "$(app_pid)" ]; }
+wait_for 10 "the end of the old version" app_has_ended
+# Forget the check, so that the next start checks again.
+defaults delete "$bundle_id"
 
 # Sparkle then downloads the update at the start. The app installs it at once and starts again.
 defaults write "$bundle_id" SUAutomaticallyUpdate -bool YES

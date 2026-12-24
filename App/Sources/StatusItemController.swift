@@ -11,21 +11,24 @@ final class StatusItemController: NSObject {
     private let corrector: StartCorrector
     private let settings: SettingsWindowController
     private let setup: SetupWindowController
+    private let updates: Updates
     private let isDemo: Bool
     private var panel: FloatingPanel?
     private var clickMonitor: Any?
 
-    static func icon(needsUser: Bool) -> NSImage? {
-        let image = NSImage(
-            systemSymbolName: needsUser ? "exclamationmark.triangle" : "arrow.triangle.branch",
-            accessibilityDescription: needsUser ? "AI Account Switch needs attention" : "AI Account Switch")
+    static func icon(needsUser: Bool, hasUpdate: Bool = false) -> NSImage? {
+        let (symbol, description) = needsUser ? ("exclamationmark.triangle", "AI Account Switch needs attention")
+            : hasUpdate ? ("arrow.down.circle", "AI Account Switch has an update")
+            : ("arrow.triangle.branch", "AI Account Switch")
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
         image?.isTemplate = true
         return image
     }
 
     init(
         directory: AccountDirectory, coordinator: LinkCoordinator, receiver: LinkReceiver,
-        corrector: StartCorrector, settings: SettingsWindowController, setup: SetupWindowController, isDemo: Bool
+        corrector: StartCorrector, settings: SettingsWindowController, setup: SetupWindowController,
+        updates: Updates, isDemo: Bool
     ) {
         self.directory = directory
         self.coordinator = coordinator
@@ -33,6 +36,7 @@ final class StatusItemController: NSObject {
         self.corrector = corrector
         self.settings = settings
         self.setup = setup
+        self.updates = updates
         self.isDemo = isDemo
         super.init()
         item.button?.target = self
@@ -44,7 +48,8 @@ final class StatusItemController: NSObject {
     private func updateIcon() {
         withObservationTracking {
             item.button?.image = Self.icon(
-                needsUser: receiver.needsUser || directory.problem != nil || !corrector.uncorrected.isEmpty)
+                needsUser: receiver.needsUser || directory.problem != nil || !corrector.uncorrected.isEmpty,
+                hasUpdate: updates.available != nil)
         } onChange: { [weak self] in
             Task { @MainActor in self?.updateIcon() }
         }
@@ -59,7 +64,7 @@ final class StatusItemController: NSObject {
         receiver.check()
         let view = PanelView(
             directory: directory, receiver: receiver, uncorrected: corrector.uncorrected, lastResult: coordinator.lastResult,
-            isSetupUnfinished: setup.isUnfinished, isDemo: isDemo, actions: PanelView.Actions(
+            isSetupUnfinished: setup.isUnfinished, availableUpdate: updates.available, isDemo: isDemo, actions: PanelView.Actions(
                 show: { [weak self] id in
                     self?.close()
                     self?.coordinator.show(id)
@@ -76,6 +81,10 @@ final class StatusItemController: NSObject {
                 setup: { [weak self] in
                     self?.close()
                     self?.setup.show()
+                },
+                update: { [weak self] in
+                    self?.close()
+                    self?.updates.check()
                 },
                 quit: { [weak self] id in
                     self?.close()

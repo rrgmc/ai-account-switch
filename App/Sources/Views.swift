@@ -67,6 +67,7 @@ struct PanelView: View {
         /// Opens the settings, with this account when there is one.
         var settings: (AccountID?) -> Void = { _ in }
         var setup: () -> Void = {}
+        var update: () -> Void = {}
         var quit: (AccountID) -> Void = { _ in }
         var quitApp: () -> Void = {}
     }
@@ -77,6 +78,8 @@ struct PanelView: View {
     var uncorrected: Set<AccountID> = []
     let lastResult: String?
     var isSetupUnfinished = false
+    /// The version that a check found.
+    var availableUpdate: String?
     let isDemo: Bool
     let actions: Actions
 
@@ -135,6 +138,17 @@ struct PanelView: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 14)
+
+            if let availableUpdate {
+                HStack {
+                    Label("Version \(availableUpdate) is available.", systemImage: "arrow.down.circle")
+                    Spacer()
+                    Button("Show update…", action: actions.update).buttonStyle(.borderless)
+                }
+                .font(.caption)
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
+            }
 
             HStack {
                 Button("Settings…") { actions.settings(nil) }

@@ -11,6 +11,9 @@ final class Updates {
     @ObservationIgnored private var sparkle: SPUStandardUpdaterController?
     /// Sparkle keeps only a weak reference.
     @ObservationIgnored private var installer: InstallAtOnce?
+    @ObservationIgnored private var notice: UpdateNotice?
+    /// The version that a scheduled check found, until the user has decided about it.
+    private(set) var available: String?
     var checksAutomatically: Bool {
         didSet { sparkle?.updater.automaticallyChecksForUpdates = checksAutomatically }
     }
@@ -21,8 +24,14 @@ final class Updates {
         checksAutomatically = !starts
         guard starts, case .feed = source else { return }
         installer = installsAtOnce ? InstallAtOnce() : nil
+        let notice = UpdateNotice { [weak self] version in
+            guard let self, available != version else { return }
+            available = version
+            Log.write(version == nil ? "The update notice is gone" : "Showing the update notice")
+        }
+        self.notice = notice
         let sparkle = SPUStandardUpdaterController(
-            startingUpdater: true, updaterDelegate: installer, userDriverDelegate: nil)
+            startingUpdater: true, updaterDelegate: installer, userDriverDelegate: notice)
         self.sparkle = sparkle
         checksAutomatically = sparkle.updater.automaticallyChecksForUpdates
     }
@@ -45,7 +54,32 @@ final class Updates {
             installsAtOnce: build == .testOfUpdates)
     }
 
+    /// Also shows the update that a scheduled check found.
     func check() { sparkle?.checkForUpdates(nil) }
+}
+
+/// Shows an update that a scheduled check found in the menu bar, and not in a window. A window would
+/// open behind the other apps, or take the keyboard while a link is on its way.
+@MainActor
+private final class UpdateNotice: NSObject, @MainActor SPUStandardUserDriverDelegate {
+    private let changed: (String?) -> Void
+
+    init(changed: @escaping (String?) -> Void) { self.changed = changed }
+
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    func standardUserDriverShouldHandleShowingScheduledUpdate(
+        _ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool
+    ) -> Bool { false }
+
+    func standardUserDriverWillHandleShowingUpdate(
+        _ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState
+    ) {
+        if !handleShowingUpdate { changed(update.displayVersionString) }
+    }
+
+    /// After the user has chosen to install, skip or postpone the update, or after an error.
+    func standardUserDriverWillFinishUpdateSession() { changed(nil) }
 }
 
 /// For the test of an update. An update that Sparkle downloaded by itself normally waits until the
