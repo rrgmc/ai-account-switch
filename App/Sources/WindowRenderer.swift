@@ -91,10 +91,10 @@ struct WindowRenderer {
     }
 
     private func panels() async throws -> [(String, AnyView)] {
-        func panel(_ sample: Sample, _ lastResult: String?, uncorrected: Set<AccountID> = []) -> AnyView {
+        func panel(_ sample: Sample, _ lastResult: String?, uncorrected: Set<AccountID> = [], isSetupUnfinished: Bool = false) -> AnyView {
             AnyView(PanelView(
                 directory: sample.directory, receiver: sample.receiver, uncorrected: uncorrected,
-                lastResult: lastResult, isDemo: true, actions: .init()))
+                lastResult: lastResult, isSetupUnfinished: isSetupUnfinished, isDemo: true, actions: .init()))
         }
         func icon(_ needsUser: Bool) -> AnyView {
             let image = StatusItemController.icon(needsUser: needsUser) ?? NSImage()
@@ -135,6 +135,7 @@ struct WindowRenderer {
             account: account, color: .green, appPath: "/System/Applications/Calculator.app", isDemo: false)
         return [
             ("account-icon", AnyView(appIcon)), ("icon", icon(false)), ("icon-attention", icon(true)),
+            ("panel-setup", panel(off, nil, isSetupUnfinished: true)),
             ("panel-off", panel(off, "chat, sent to Work")), ("panel-receiving", panel(on, "connector sign-in, sent to Work")),
             ("panel-taken", panel(taken, nil)),
             ("panel-uncorrected", panel(off, nil, uncorrected: [account.id])),

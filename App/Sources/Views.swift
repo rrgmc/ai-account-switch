@@ -66,6 +66,7 @@ struct PanelView: View {
         var copyLink: (Account) -> Void = { _ in }
         /// Opens the settings, with this account when there is one.
         var settings: (AccountID?) -> Void = { _ in }
+        var setup: () -> Void = {}
         var quit: (AccountID) -> Void = { _ in }
         var quitApp: () -> Void = {}
     }
@@ -75,6 +76,7 @@ struct PanelView: View {
     /// Accounts whose copy runs with the wrong folders.
     var uncorrected: Set<AccountID> = []
     let lastResult: String?
+    var isSetupUnfinished = false
     let isDemo: Bool
     let actions: Actions
 
@@ -136,6 +138,7 @@ struct PanelView: View {
 
             HStack {
                 Button("Settings…") { actions.settings(nil) }
+                if isSetupUnfinished { Button("Finish setup…", action: actions.setup) }
                 Spacer()
                 Button("Quit AI Account Switch", action: actions.quitApp)
             }
@@ -172,6 +175,7 @@ private struct PanelRow: View {
     let isOpen: Bool
     let actions: PanelView.Actions
     @State private var isHovered = false
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         HStack(spacing: 4) {
@@ -189,6 +193,9 @@ private struct PanelRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            // The system's ring covers the state. The background shows the focus of the keyboard too.
+            .focused($isFocused)
+            .focusEffectDisabled()
 
             Menu {
                 Button("Copy account link") { actions.copyLink(account) }
@@ -204,7 +211,7 @@ private struct PanelRow: View {
             .frame(width: 26)
             .accessibilityLabel("More for \(account.name)")
         }
-        .background(isHovered ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
+        .background(isHovered || isFocused ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
         .onHover { isHovered = $0 }
     }
 }
