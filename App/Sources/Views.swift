@@ -7,13 +7,13 @@ extension AccountColor {
     var color: Color { Color(nsColor: nsColor) }
 }
 
-/// The icon of the account's own app with the account's color, or a letter when there is no such app.
+/// The icon of the account's app, or a letter when there is no such app. A circle with the account's
+/// color tells apart the copies of other tools, which can all look like the original.
 struct AccountIcon: View {
     let account: Account
     let color: AccountColor
     let appPath: String?
-    /// The app's own icon already shows the color.
-    var isMarked = false
+    var showsCircle = true
     let isDemo: Bool
 
     var body: some View {
@@ -22,7 +22,7 @@ struct AccountIcon: View {
                 .resizable()
                 .frame(width: 26, height: 26)
                 .overlay(alignment: .bottomTrailing) {
-                    if !isMarked {
+                    if showsCircle {
                         Circle()
                             .fill(color.color)
                             .strokeBorder(.white, lineWidth: 1.5)
@@ -45,7 +45,9 @@ extension AccountIcon {
     init(_ account: Account, in directory: AccountDirectory, isDemo: Bool) {
         self.init(
             account: account, color: directory.color(of: account.id), appPath: directory.appPath(of: account.id),
-            isMarked: directory.ownCopy(of: account.id)?.icon != nil, isDemo: isDemo)
+            // Our copies have the color in their own icon. The original looks as it does in the Dock.
+            showsCircle: directory.ownCopy(of: account.id)?.icon == nil && !directory.usesOriginalApp(account),
+            isDemo: isDemo)
     }
 }
 

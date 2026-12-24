@@ -1,0 +1,1 @@
+- An account of the original Claude or ChatGPT app has the plain icon of that app in the lists, as in the Dock. Before, it had a circle with its color.

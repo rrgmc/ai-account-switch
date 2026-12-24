@@ -222,7 +222,7 @@ The menu bar keeps its own single-color symbol.
 ### Menu bar panel
 
 - The icon shows the symbols of the app icon in a single color, without the background and with no text. It changes to a warning or update symbol only when something needs the user, such as another app taking the Claude links, or when an update is available. A problem comes before an update.
-- The panel lists the accounts, each with its icon, name and state: in front, open or closed.
+- The panel lists the accounts, each with its icon, name and state: in front, open or closed. The icons of the original app and of our copies are the same as in the Dock. An app that another tool made gets a circle with the account's color, because it can look like the original.
 - A click on an account opens it or brings it forward, and always closes the panel.
 - A "…" menu on each account has "Copy account link", "Settings" and "Quit".
 - Below the accounts, the panel says whether we receive Claude links, and what happened to the last link, such as "chat, sent to Work".
