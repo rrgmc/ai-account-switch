@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-24
+
+### Changed
+
+- The menu bar icon shows the same symbols as the app icon.
+- The app no longer installs updates by itself. It tells you in the menu bar when a new version is out, and the General page has its notes, a button to download it and one to skip it. Version 0.2.0 can't find this version, so install it yourself once.
+
+### Fixed
+
+- The Accounts page of the settings keeps its height when you choose another account. Before, its top could move under the toolbar.
+- The list of accounts has no border around the chosen account any more when keyboard navigation is on in macOS.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added
