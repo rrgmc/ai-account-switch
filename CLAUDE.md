@@ -20,18 +20,20 @@ open -a "$APP" "ai-account-switch-test://claude.ai/chat/1"     # a plain link to
 xcodebuild -project App/AIAccountSwitch.xcodeproj -scheme AIAccountSwitch -configuration Release -derivedDataPath build CLAUDE_LINK_SCHEME=ai-account-switch-test build
 ```
 
-- `--demo-folder <folder>` sets the demo's data folder. `--demo-choose <ID>` answers each chooser. `--demo-settings links` or `accounts` opens that page.
+- `--demo-folder <folder>` sets the demo's data folder. `--demo-choose <ID>` answers each chooser. `--demo-settings links`, `accounts` or `general` opens that page. `--demo-setup` shows the first-run setup.
 - In the demo, `ai-account-switch-test://` takes the place of `claude://`, also inside account links.
 - `--demo-default-app` lets the demo change the default app of the test scheme in macOS. Without it, only an invented system changes. Link Target declares the test scheme too, so `open` without `-a` can start it.
+- With `--demo-target`, `--demo-copies` gives each closed account a copy in the demo's own home folder. Start one with `open -n` and no arguments to test a correction. Afterwards, unregister the copies with `lsregister -u`.
 - Add a link before `--args` to test a link that starts the app.
-- With `--demo-target`, the accounts are real processes of Link Target, which stands in for Claude and writes the links it receives to its data folder. The demo never triggers a permission prompt.
+- With `--demo-target`, the accounts are real processes of Link Target, which stands in for Claude and writes the links it receives to its data folder, and what happened when to `events`. It doesn't quit while `refuses-to-quit` is there. The demo never triggers a permission prompt.
 - Start the app with `open`. A program started directly from a terminal acts with the terminal's permissions.
 - Read the log with `log show --last 5m --predicate 'subsystem == "com.rrgmc.ai-account-switch"'`.
 
 ## Structure
 
-- `Core`: a Swift package without AppKit. It holds everything that can be tested without real processes, including `LinkCoordinator`, which takes a link from its arrival to its result, and `LinkReceiver`, which takes the Claude links and returns them.
-- `App/Sources`: the app. `SystemRuntime` handles real processes, and `InventedRuntime` handles the demo's. `SystemDefaultApps` and `InventedDefaultApps` do the same for the default app.
+- `Core`: a Swift package without AppKit. It holds everything that can be tested without real processes, including `LinkCoordinator`, which takes a link from its arrival to its result, and `LinkReceiver`, which takes the Claude links and returns them. `AccountManager` creates and removes accounts and looks after the copies, `AccountOpener` opens accounts, and `StartCorrector` corrects starts from the Dock.
+- `Core/Sources/CopyIcons`: draws and sets the icons of the copies. It needs AppKit, and it is in the package so that `swift test` covers it.
+- `App/Sources`: the app. `SystemRuntime` handles real processes, and `InventedRuntime` handles the demo's. `SystemDefaultApps` and `InventedDefaultApps` do the same for the default app, `AppCopies` and `InventedCopies` for the copies, and `SystemLoginItem` and `InventedLoginItem` for the start at login.
 - `App/project.yml`: the Xcode project and the Info.plist files are generated from this. Don't commit them.
 
 ## Rules
@@ -41,6 +43,9 @@ xcodebuild -project App/AIAccountSwitch.xcodeproj -scheme AIAccountSwitch -confi
 - **Never send a link to an account that the user or the link didn't choose.** Sign-in and unknown links always ask. A link of unusual form counts as unknown.
 - **Never let a test build declare the `claude` scheme.** macOS registers every build, and could then send it real links. Check the scheme in the built Info.plist.
 - **Take the links only when the user asks, at our start, and after a start of Claude.** At other times only report who has them, so that two apps don't take them from each other in a loop.
+- **Quit only a process that `AccountDirectory.accountStartedWrongly` accepts,** check it again just before, and never use force.
+- **Change only copies in our own folder,** which `AppCatalog.isOwnCopy` decides, and nothing in their `Contents`. Never delete or move an account's folders.
+- **Keep the hardened runtime off for ad hoc signing.** Such an app can't load Sparkle.
 - **A process that can't be read is unknown,** and never the default account.
 - **A Debug build is a demo by default,** because a link can start any build that macOS has registered. Only `AppEnvironment.live` may know the real apps and the real data folder. A Release build always uses the real accounts.
 - `accounts.json` is a public format, described in the design. Private settings go in `PrivateSettings`, with a default for each new field.
