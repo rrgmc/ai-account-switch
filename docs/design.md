@@ -112,15 +112,17 @@ macOS always sends these links to our app, so they work even when another tool r
 
 **Why sign-in links ask:** any web page can open our links. Without the question, a page could try to sign one of the user's accounts in to someone else's. Links of an unknown kind ask too, because they could be a new form of sign-in link.
 
-### High Raven
+### Links from other programs
 
-[High Raven](https://github.com/rrgmc/highraven) already builds two kinds of Claude link, and it knows the code folder of each session on the computer where the session runs. To open a session in the right account, it can:
+A program can send its Claude links to the right account without knowing anything about our app. It needs one general setting: for each account, an address with a place for the link.
 
-1. Find the session's code folder in `accounts.json`.
-2. Put `ai-account-switch://open/<account ID>/` before its Claude link.
-3. Use the plain Claude link when it finds no account, or more than one.
+```text
+ai-account-switch://open/work/{link}
+```
 
-High Raven accepts only the plain link forms today, so it needs a change of its own.
+"Copy account link" copies the part before `/{link}`. A program that prefers to find the accounts by itself can read [the accounts file](#the-accounts-file).
+
+[High Raven](https://github.com/rrgmc/highraven) has such a setting, in **Settings > App Links**, from the version after 1.3.1. Opening a real session through it isn't tested yet. It chooses the address by the Claude account that a session is signed in to. The code folder isn't enough for that, because a session of the desktop app can use another account than its folder. When our app isn't installed, High Raven opens the plain Claude link.
 
 ## Claude links
 
