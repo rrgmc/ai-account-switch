@@ -569,7 +569,8 @@ private struct AccountDetails: View {
             .map(directory.catalog.originalPaths(of:))?.first(where: FileManager.default.fileExists(atPath:))
         let image = original.map(NSWorkspace.shared.icon(forFile:)) ?? NSWorkspace.shared.icon(for: .application)
         guard state != .original else { return image }
-        return IconPainter.image(CopyIcon(color: directory.color(of: account.id), name: account.name), on: image)
+        return IconPainter.preview(
+            CopyIcon(color: directory.color(of: account.id), name: account.name), on: image, size: 48)
     }
 
     private func showCopy() {

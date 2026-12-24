@@ -7,22 +7,32 @@ extension AccountColor {
     var color: Color { Color(nsColor: nsColor) }
 }
 
-/// The icon of the account's app, or a letter when there is no such app. A circle with the account's
-/// color tells apart the copies of other tools, which can all look like the original.
+/// The icon of the account's app, or a letter when there is no such app.
 struct AccountIcon: View {
+    enum Mark {
+        /// Our copies have the color and the letter in their own icon.
+        case none
+        /// The original app has no mark in the Dock, so we add the badge of our copies to it here.
+        case badge
+        /// Tells apart the copies of other tools, which can all look like the original, or have a badge.
+        case circle
+    }
+
+    private static let size: CGFloat = 26
+
     let account: Account
     let color: AccountColor
     let appPath: String?
-    var showsCircle = true
+    var mark = Mark.circle
     let isDemo: Bool
 
     var body: some View {
         if !isDemo, let appPath, FileManager.default.fileExists(atPath: appPath) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: appPath))
+            Image(nsImage: image(NSWorkspace.shared.icon(forFile: appPath)))
                 .resizable()
-                .frame(width: 26, height: 26)
+                .frame(width: Self.size, height: Self.size)
                 .overlay(alignment: .bottomTrailing) {
-                    if showsCircle {
+                    if mark == .circle {
                         Circle()
                             .fill(color.color)
                             .strokeBorder(.white, lineWidth: 1.5)
@@ -34,9 +44,14 @@ struct AccountIcon: View {
             Text(account.name.prefix(1).uppercased())
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
+                .frame(width: Self.size, height: Self.size)
                 .background(Color(nsColor: color.badgeColor), in: .rect(cornerRadius: 7))
         }
+    }
+
+    private func image(_ original: NSImage) -> NSImage {
+        guard mark == .badge else { return original }
+        return IconPainter.badged(CopyIcon(color: color, name: account.name), on: original, size: Self.size)
     }
 }
 
@@ -45,8 +60,8 @@ extension AccountIcon {
     init(_ account: Account, in directory: AccountDirectory, isDemo: Bool) {
         self.init(
             account: account, color: directory.color(of: account.id), appPath: directory.appPath(of: account.id),
-            // Our copies have the color in their own icon. The original looks as it does in the Dock.
-            showsCircle: directory.ownCopy(of: account.id)?.icon == nil && !directory.usesOriginalApp(account),
+            mark: directory.usesOriginalApp(account) ? .badge
+                : directory.ownCopy(of: account.id)?.icon == nil ? .circle : .none,
             isDemo: isDemo)
     }
 }

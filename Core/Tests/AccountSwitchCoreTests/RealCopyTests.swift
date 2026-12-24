@@ -265,4 +265,40 @@ struct RealCopyTests {
         #expect(first.representations.map(\.pixelsWide) == [16, 32, 64, 128, 256, 512, 1024])
         #expect(first.tiffRepresentation != second.tiffRepresentation)
     }
+
+    /// A dark or a light icon with a symbol in its middle gets the color, and its symbol becomes white.
+    @Test(arguments: [(NSColor.orange, NSColor.white), (.white, .black)])
+    func backgroundOfAnIconGetsTheColor(background: NSColor, symbol: NSColor) throws {
+        let original = NSImage(size: NSSize(width: 512, height: 512), flipped: false) { _ in
+            background.setFill()
+            NSRect(x: 50, y: 50, width: 412, height: 412).fill()
+            symbol.setFill()
+            NSRect(x: 206, y: 206, width: 100, height: 100).fill()
+            return true
+        }
+        let image = IconPainter.image(CopyIcon(color: .blue, letter: "W"), on: original)
+        for case let bitmap as NSBitmapImageRep in image.representations where bitmap.pixelsWide >= 64 {
+            func color(_ x: Double, _ y: Double) throws -> NSColor {
+                try #require(bitmap.colorAt(x: Int(x * Double(bitmap.pixelsWide)), y: Int(y * Double(bitmap.pixelsWide))))
+            }
+            let corner = try color(0.2, 0.2), middle = try color(0.45, 0.45)
+            #expect(corner.blueComponent > 0.7 && corner.redComponent < 0.3)
+            #expect(min(middle.redComponent, middle.greenComponent, middle.blueComponent) > 0.95)
+            #expect(try color(0.02, 0.02).alphaComponent == 0)
+        }
+    }
+
+    @Test func badgeKeepsTheColorsOfTheOriginal() throws {
+        let original = NSImage(size: NSSize(width: 512, height: 512), flipped: false) { area in
+            NSColor.red.setFill()
+            area.fill()
+            return true
+        }
+        let image = IconPainter.badged(CopyIcon(color: .blue, letter: "W"), on: original, size: 26)
+        #expect(image.representations.map(\.pixelsWide) == [26, 52])
+        #expect(image.representations.allSatisfy { $0.size == NSSize(width: 26, height: 26) })
+        let bitmap = try #require(image.representations.last as? NSBitmapImageRep)
+        #expect(try #require(bitmap.colorAt(x: 5, y: 5)).redComponent > 0.9)
+        #expect(try #require(bitmap.colorAt(x: 32, y: 39)).redComponent < 0.9)
+    }
 }
