@@ -74,7 +74,7 @@ An account link names the account that opens it. It works even when the app does
 ai-account-switch://open/work/claude://claude.ai/new
 ```
 
-If a program lets you set the address that it opens, you can send its links to one account. Choose **Copy account link** in the account's "…" menu, and add `/` and the place where the program puts the link.
+If a program lets you set the address that it opens, you can send its links to one account. Copy the account link from the account's page in the settings, or choose **Copy account link** in its "…" menu. Then add `/` and the place where the program puts the link.
 
 For example, [High Raven](https://github.com/rrgmc/highraven) shows your Claude Code sessions and opens them in Claude. In its **Settings > App Links**, which comes with the version after 1.3.1, choose an account and type:
 
