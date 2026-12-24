@@ -374,7 +374,7 @@ Test:
 
 - [x] A start from the Dock is corrected. Note how long the wrong account is visible, both while the default account is open and while it is closed. Tested once each with starts from Finder, which pass no arguments either. No wrong window was seen. The account was started again after 0.7 seconds with the default account open, and after 1.2 seconds with it closed. The default account stayed signed in.
 - [ ] Claude updates itself while an account is open, and the account comes back with its folders and icon.
-- [ ] An account taken over from Juggler keeps its sign-in, connectors and Claude Code sessions.
+- [x] An account taken over from Juggler keeps its sign-in, connectors and Claude Code sessions. Tested with 0.3.0 and one account. Both folders, the settings and all sessions were the same afterwards, and an old session opened.
 - [x] `codesign --verify` passes on each copy. Tested with a copy of Claude for a new account. With `--strict` it fails, because of the Finder information that holds the icon.
 - [x] A disk that isn't APFS gives a clear message. Tested with an HFS+ disk image.
 
