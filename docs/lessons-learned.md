@@ -18,7 +18,7 @@ Each finding has a label, because Claude's internals can change in any release:
 3. Tell the user what a link is for, such as "Finish connecting a connector", and not only that a link arrived.
 4. Never send a link to an account the user didn't choose. It can carry a sign-in code.
 5. An account needs two folders: one for the desktop app and one for Claude Code. If you forget the second, the Code tab shows another account's sessions.
-6. We still haven't seen a real connector sign-in come back as a `claude://` link. [Test that first](#test-first).
+6. A connector sign-in can come back as a link to the Claude Code session where it started, and not as a special sign-in link. [More about this](#connector-sign-in).
 
 ## Running one account
 
@@ -105,7 +105,17 @@ If such a link goes to the wrong account:
 
 ### Connector sign-in
 
-Claude accepts connector callbacks at `claude://claude.ai/mcp-auth-callback/…`. (Code)
+With a Claude Code session open, we connected a connector of the claude.ai account twice. Each time, one link to that session arrived, and Claude added the connector to the session about a second later. (Tested) No other link arrived. We didn't see what else the link contained, because we log only its kind. We haven't tried a sign-in that starts in a chat or in Claude's settings.
+
+The tool servers of Claude Code plugins sign in differently. They return to an address on `localhost`, so no `claude://` link arrives and nothing needs routing. (Tested)
+
+This fits what others report:
+
+- The connector's service returns to [`https://claude.ai/api/mcp/auth_callback`](https://claude.com/docs/connectors/building/authentication) in the browser, and not to the app. (Reported)
+- When Claude opens the browser, it passes the `claude://` link to return to. From Claude's settings, that was [`claude://claude.ai/settings/connectors`](https://github.com/anthropics/claude-ai-mcp/issues/38). (Reported) Our table doesn't list this link, so it counts as unknown and asks.
+- The browser must be signed in to the same Claude account as the app. Otherwise Claude shows an "Account mismatch" page with a button to switch accounts. Before February 2026, it could [connect the browser's account without a warning](https://github.com/anthropics/claude-code/issues/40915). (Reported) Our app can't see or change the browser's account.
+
+Claude can also finish a connector sign-in in the app, unless an administrator turns this off with [`disableConnectorSignInInApp`](https://support.claude.com/en/articles/12622667-enterprise-configuration). (Reported) The code for that setting looks for `step=finish` in links to `claude://claude.ai/mcp-auth-callback/…`. (Code) We haven't seen such a link arrive. It can carry the sign-in itself, so we always ask.
 
 - For callbacks under `/mcp-auth-callback/sdk`, Claude compares the link's `state` value with the sign-in it is waiting for. With no match, it doesn't use the link for that sign-in. A link sent to the wrong account should therefore fail to connect.
 - Claude passes other connector callbacks to its web page. We don't know what happens there when the account is wrong.
@@ -131,7 +141,7 @@ The host and first part of the path say what a link is for. (Code)
 - `claude://claude.ai/code/session_…` opens a terminal session by its Remote Control ID, without taking it over.
 - `claude://resume?session=…` takes a terminal session over, even while the terminal has it open.
 
-Claude Code writes `sessions/<pid>.json` in its code folder for each running session. High Raven's notes name the fields `hostSessionId`, for `epitaxy` links, and `bridgeSessionId`, for `code` links. Its ID can start with `session_` or `cse_`. For `resume` links we expect `sessionId`, which the notes don't mention. (Reported; not tried here)
+Claude Code writes `sessions/<pid>.json` in its code folder for each running session. High Raven's notes name the fields `hostSessionId`, for `epitaxy` links, and `bridgeSessionId`, for `code` links. Its ID can start with `session_` or `cse_`. For `resume` links we expect `sessionId`, which the notes don't mention. (Reported) Finding the account of a running session this way worked with real files. (Tested, but we don't know with which kind of session link)
 
 Juggler also routes `codex://` links for the ChatGPT app. Keep the scheme and the link kinds in a table, so that another app can be added later.
 
@@ -242,7 +252,7 @@ We looked at Google's Antigravity app, version 2.42.0, and left it out. We didn'
 
 These answers affect the design, so get them before building much. [Design](design.md#stages) says in which stage we test the first five. The last one isn't planned, because the design uses `--user-data-dir`.
 
-1. **Do connector sign-ins arrive as `claude://` links while another app receives them?** Build a small app that becomes the default, logs only the redacted link, and passes it on. Then connect a connector in one account.
+1. **Do connector sign-ins arrive as `claude://` links while another app receives them?** Yes, when a Claude Code session is open. (Tested) Other starting points aren't tested.
 2. **What happens when a connector link goes to the wrong account?** Does it fail with a message, fail silently, or connect to the wrong account?
 3. **Does an Apple Event delivered to a real Claude finish the sign-in?** Note any permission request from macOS.
 4. **How long after opening is an account ready for a link?** Look for a better signal than a fixed wait.
