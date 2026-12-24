@@ -302,7 +302,7 @@ With a real Claude, an account link opened a new chat in the right account. Our 
 Test:
 
 - [ ] A link delivered to a real Claude opens the right session. Note what macOS asks. Links open the right session. We still have to note the text of the permission prompt.
-- [ ] Links from a browser, from Terminal and from a Qt app arrive unchanged. A link from Chrome with encoded characters did: Claude showed its text correctly. A Qt app isn't tested yet.
+- [x] Links from a browser, from Terminal and from a Qt app arrive unchanged. Claude showed the text of a link from Chrome with encoded characters correctly. A session link from High Raven, a Qt app, opened the session in its account.
 - [ ] A link to a closed account arrives. Measure how long Claude needs to be ready, and look for a better signal than a fixed wait. A "new chat" link arrived, 3.4 seconds after we opened the account. 3 seconds of that are our fixed wait, so we still don't know how long Claude needs.
 - [x] The account comes forward from another Space. macOS switched to its Space.
 - [ ] Links with a made-up code leave no trace of the code in the log.
