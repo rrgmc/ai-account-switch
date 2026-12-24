@@ -8,6 +8,7 @@ final class FakeRuntime: AccountRuntime {
     var onBrowserForward: ((Int32) -> Void)?
     var running: [ObservedProcess] = []
     var frontProcess: Int32?
+    var isOtherAppInFront = false
     var permissionNow = ControlPermission.granted
     var permissionAfterAsking = ControlPermission.granted
     var openFailure: DeliveryFailure?

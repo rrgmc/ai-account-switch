@@ -61,6 +61,7 @@ final class SystemRuntime: AccountRuntime {
     }
 
     var frontProcess: Int32? { lastFront?.processIdentifier }
+    var isOtherAppInFront: Bool { lastFront.map { supportedApp($0) == nil && !isBrowser($0) } ?? false }
 
     func processes() -> [ObservedProcess] {
         let running = NSWorkspace.shared.runningApplications

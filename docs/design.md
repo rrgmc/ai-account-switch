@@ -155,7 +155,9 @@ The first rule that applies decides:
 When we ask, one account is preselected, with its reason:
 
 - **Sign-in and connector links:** the account that was in front when a browser last came forward. We forget this after 15 minutes. It is a guess, so we always ask.
-- **Other links:** the account used last.
+- **Other links:** the same account, because a connector sign-in can [come back as another kind of link](lessons-learned.md#connector-sign-in). When there is none, or when the link was opened in an app that is no browser, the account used last.
+
+The first guess is wrong when the user looks at another account and then goes back to the browser.
 
 This decision is a function without side effects. Its input is the link's group, the accounts, which are open, the saved rules and the account to preselect. Its output is send, open then send, ask, or refuse.
 
@@ -322,7 +324,7 @@ With a real Claude, connector sign-ins arrive as Claude links, so this stage can
 Test:
 
 - [x] A real connector sign-in arrives as a Claude link, and finishes in the chosen account. If connector sign-ins don't arrive as Claude links, stop and rethink this stage. Tested twice with a session open.
-- [ ] A connector sign-in that was started outside a session, such as in Claude's settings. Note the kind of link, and whether we ask.
+- [x] A connector sign-in that was started outside a session, such as in Claude's settings. Note the kind of link, and whether we ask. It came back as a "new chat" link. We asked, and the right account was preselected.
 - [ ] A connector link sent to the wrong account. Use a connector that is easy to disconnect.
 - [ ] The account preselected for sign-ins is the right one. Record this for a few days of normal use.
 - [ ] The links return to the previous app when our app quits.
@@ -372,6 +374,7 @@ Test:
 
 - **Focus:** a floating chooser that doesn't bring our other windows forward may not be allowed to pass the focus to Claude. The code of stage 1 activates our app first, and then passes the focus on. With the stand-in this works, and the settings and the setup stay behind the app that the user came from. It isn't tested with Claude.
 - **Finding a session's account:** Claude Code lists running sessions in `sessions/<pid>.json` in its code folder, with the IDs that the links use. This format isn't documented. The search worked with real files for sessions that are running. We ask about the others.
+- **Saved rules and connectors:** a connector sign-in that was started in a chat comes back as a chat link. With a saved rule for chats, it goes to the saved account, which can be the wrong one. We can't tell these links from other chat links yet.
 - **What counts as a browser:** some terminals and automation tools can open `https` links too. Switching from Claude to one of them can therefore change the account that is preselected for a sign-in.
 - **Juggler taking the links back:** we don't know whether it does this while both apps run.
 - **"Keep in Dock":** a button that adds an account's icon to the Dock was suggested, and isn't decided. The Accounts page explains how to do it by hand.

@@ -18,7 +18,7 @@ Each finding has a label, because Claude's internals can change in any release:
 3. Tell the user what a link is for, such as "Finish connecting a connector", and not only that a link arrived.
 4. Never send a link to an account the user didn't choose. It can carry a sign-in code.
 5. An account needs two folders: one for the desktop app and one for Claude Code. If you forget the second, the Code tab shows another account's sessions.
-6. A connector sign-in can come back as a link to the Claude Code session where it started, and not as a special sign-in link. [More about this](#connector-sign-in).
+6. A connector sign-in can come back as a link to the page where it started, such as a chat or a Claude Code session, and not as a special sign-in link. [More about this](#connector-sign-in).
 
 ## Running one account
 
@@ -105,14 +105,16 @@ If such a link goes to the wrong account:
 
 ### Connector sign-in
 
-With a Claude Code session open, we connected a connector of the claude.ai account twice. Each time, a link to that session arrived, and Claude added the connector to the session about a second later. (Tested) The first time, a second link to the session followed 17 seconds later. We don't know why. No link of another kind arrived. We didn't see what else the link contained, because we log only its kind. We haven't tried a sign-in that starts in a chat or in Claude's settings.
+With a Claude Code session open, we connected a connector of the claude.ai account twice. Each time, a link to that session arrived, and Claude added the connector to the session about a second later. (Tested) The first time, a second link to the session followed 17 seconds later. We don't know why. No link of another kind arrived. We didn't see what else the link contained, because we log only its kind.
+
+Without a session, we connected it in Claude's settings, over a new chat. It came back as a "new chat" link. (Tested) So a connector sign-in seems to return to the page behind the settings.
 
 The tool servers of Claude Code plugins sign in differently. They return to an address on `localhost`, so no `claude://` link arrives and nothing needs routing. (Tested)
 
 This fits what others report:
 
 - The connector's service returns to [`https://claude.ai/api/mcp/auth_callback`](https://claude.com/docs/connectors/building/authentication) in the browser, and not to the app. (Reported)
-- When Claude opens the browser, it passes the `claude://` link to return to. From Claude's settings, that was [`claude://claude.ai/settings/connectors`](https://github.com/anthropics/claude-ai-mcp/issues/38). (Reported) Our table doesn't list this link, so it counts as unknown and asks.
+- When Claude opens the browser, it passes the `claude://` link to return to. In February 2026, that was [`claude://claude.ai/settings/connectors`](https://github.com/anthropics/claude-ai-mcp/issues/38). (Reported) We didn't see this link. Our table doesn't list this link, so it counts as unknown and asks.
 - The browser must be signed in to the same Claude account as the app. Otherwise Claude shows an "Account mismatch" page with a button to switch accounts, [since February 2026](https://github.com/anthropics/claude-ai-mcp/issues/38). A user still reported in March 2026 that Claude [connected the browser's account without a warning](https://github.com/anthropics/claude-code/issues/40915). (Reported) Our app can't see or change the browser's account.
 
 Claude can also finish a connector sign-in in the app, unless an administrator turns this off with [`disableConnectorSignInInApp`](https://support.claude.com/en/articles/12622667-enterprise-configuration). (Reported) The code for that setting looks for `step=finish` in links to `claude://claude.ai/mcp-auth-callback/…`. (Code) We haven't seen such a link arrive. It can carry the sign-in itself, so we always ask.
@@ -252,7 +254,7 @@ We looked at Google's Antigravity app, version 2.42.0, and left it out. We didn'
 
 These answers affect the design, so get them before building much. [Design](design.md#stages) says in which stage we test the first five. The last one isn't planned, because the design uses `--user-data-dir`.
 
-1. **Do connector sign-ins arrive as `claude://` links while another app receives them?** Yes, when a Claude Code session is open. (Tested) Other starting points aren't tested.
+1. **Do connector sign-ins arrive as `claude://` links while another app receives them?** Yes, as a link to the page where the sign-in started. (Tested with a Claude Code session and a new chat)
 2. **What happens when a connector link goes to the wrong account?** Does it fail with a message, fail silently, or connect to the wrong account?
 3. **Does an Apple Event delivered to a real Claude finish the sign-in?** Note any permission request from macOS.
 4. **How long after opening is an account ready for a link?** Look for a better signal than a fixed wait.

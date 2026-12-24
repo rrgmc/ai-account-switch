@@ -72,11 +72,17 @@ public struct LinkClues: Sendable, Equatable {
     /// The account that was in front when a browser last came forward.
     public var beforeBrowser: AccountID?
     public var usedLast: AccountID?
+    /// The link was probably opened in an app that is no browser.
+    public var isFromOtherApp: Bool
 
-    public init(withSession: Set<AccountID> = [], beforeBrowser: AccountID? = nil, usedLast: AccountID? = nil) {
+    public init(
+        withSession: Set<AccountID> = [], beforeBrowser: AccountID? = nil, usedLast: AccountID? = nil,
+        isFromOtherApp: Bool = false
+    ) {
         self.withSession = withSession
         self.beforeBrowser = beforeBrowser
         self.usedLast = usedLast
+        self.isFromOtherApp = isFromOtherApp
     }
 }
 
@@ -190,11 +196,11 @@ extension Decision {
     private static func preselection(
         _ group: LinkGroup, _ choices: [AccountID], _ clues: LinkClues
     ) -> Preselection? {
-        let guess: (account: AccountID?, reason: PreselectionReason) = switch group {
-        case .signIn: (clues.beforeBrowser, .beforeBrowser)
-        case .unknown, .chats, .sessions, .cowork: (clues.usedLast, .usedLast)
+        // A connector sign-in can come back as a link to the page where it started, such as a new chat.
+        if group == .signIn || !clues.isFromOtherApp, let account = clues.beforeBrowser, choices.contains(account) {
+            return Preselection(account: account, reason: .beforeBrowser)
         }
-        guard let account = guess.account, choices.contains(account) else { return nil }
-        return Preselection(account: account, reason: guess.reason)
+        guard group != .signIn, let account = clues.usedLast, choices.contains(account) else { return nil }
+        return Preselection(account: account, reason: .usedLast)
     }
 }
