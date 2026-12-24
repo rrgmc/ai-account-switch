@@ -64,7 +64,7 @@ struct ControlSetting: View {
             switch control.status {
             case .granted: Label("Allowed", systemImage: "checkmark.circle")
             case .denied: Label("Not allowed", systemImage: "xmark.circle")
-            case .notAsked: Button("Allow…") { Task { await control.ask() } }.disabled(control.isAsking)
+            case .notAsked: Button("Allow…", action: ask).disabled(control.isAsking)
             case .noOpenAccount: Button("Check") { Task { await control.check() } }
             }
         } label: {
@@ -75,6 +75,16 @@ struct ControlSetting: View {
             WarningLabel(
                 "Links can't reach your accounts. Open System Settings, Privacy & Security, Automation, and turn on "
                     + "\(control.app.name) under AI Account Switch.")
+        }
+    }
+
+    /// The question of macOS takes the focus. Afterwards macOS gives it to the last app with a Dock icon,
+    /// so our window would end up behind the others.
+    private func ask() {
+        let window = NSApp.keyWindow
+        Task {
+            await control.ask()
+            if let window, window.isVisible { window.showInFront() }
         }
     }
 

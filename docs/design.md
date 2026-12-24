@@ -416,12 +416,13 @@ Built, and tested with invented accounts and a second stand-in app:
 - With real processes of the stand-in: reading both folders from the environment, choosing the account of a link, finding the account of a chat, and correcting a start without folders. Handing over the link wasn't tested, because macOS had not allowed this build to do it. The code for it is the same as for Claude.
 
 The original ChatGPT ran twice at the same time with empty folders, opened with the settings that this app passes. It wasn't signed in, and this app didn't open it.
+- With this app and a real ChatGPT: the existing account was found as `default-chatgpt`, a second account was created and opened from its own copy, and macOS gave the permission to send links.
 
 Test:
 
 - [ ] Two ChatGPT accounts run at the same time and stay signed in. Two ran at the same time without a sign-in.
 - [x] We can read a running ChatGPT's folders from its environment. Our code matched each of the two processes to its folders.
-- [ ] A `codex://` link reaches the chosen account, also when the account is closed. Check that 3 seconds are enough.
+- [ ] A `codex://` link reaches the chosen account, also when the account is closed. Check that 3 seconds are enough. A "new chat" link opened a closed account and was sent to it after 7 seconds. The account wasn't signed in, so we couldn't see whether the text arrived.
 - [ ] A connector sign-in finishes in the chosen account.
 - [ ] A link to an existing chat finds its account. This checks the names of the chat files.
 - [ ] A start from the Dock is corrected, also while the default account is open. ChatGPT might hand such a start over to the open default account and quit, and then we see nothing to correct.
