@@ -1,2 +1,0 @@
-- The Accounts page of the settings keeps its height when you choose another account. Before, its top could move under the toolbar.
-- The list of accounts has no border around the chosen account any more when keyboard navigation is on in macOS.
