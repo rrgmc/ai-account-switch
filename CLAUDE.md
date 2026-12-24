@@ -1,6 +1,6 @@
 # AI Account Switch
 
-A macOS menu bar app that gives each Claude or ChatGPT desktop account its own app, and sends links to the right account. `docs/design.md` says what to build, stage by stage, and its decisions are settled. `docs/lessons-learned.md` says how Claude, ChatGPT and macOS behave. Update both when you verify something new.
+A macOS menu bar app that gives each Claude or ChatGPT desktop account its own app, and sends links to the right account. `docs/design.md` says what to build, stage by stage, and its decisions are settled. `docs/lessons-learned.md` says how Claude, ChatGPT and macOS behave. Update both when you verify something new. `README.md` is for people who use the app. `docs/building.md` is for people who build it.
 
 Before writing or changing Swift code, read the [Swift guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-guides/swift.md). Add a lesson that other Swift apps can use there, and one about Claude or about account links to `docs/lessons-learned.md`.
 
@@ -43,6 +43,7 @@ bash scripts/release-macos.sh 0.1.0 --test
 - `App/project.yml`: the Xcode project and the Info.plist files are generated from this. Don't commit them.
 - `App/AppIcon.icon`: the app icon, an Icon Composer document. Draw its layers as filled outlines, without strokes. The [lessons](docs/lessons-learned.md#app-icon) say why.
 - `App/Assets.xcassets`: the menu bar icon, which repeats the symbols of the app icon. Change both together.
+- `icon/ai-account-switch-256.png` and `docs/screenshots`: pictures of the app icon and of the demo's windows. The README shows them, and rrapps finds the icon by its name. After a change to an icon or a window, make them again as `docs/building.md` says.
 - `scripts/release-macos.sh`: tests, builds, signs and notarizes the disk image. A tag `vX.Y.Z` starts `.github/workflows/release.yml`, which runs it and publishes the GitHub release. The tag is the version. Without `--test`, the build declares `claude` and `codex`, so leave that to the workflow.
 - The module `UpdateCheck` comes from [personal-ai-shared](https://github.com/RangelReale/personal-ai-shared) by tag, in `Core/Package.swift` and `App/project.yml`. Change its behaviour there. `Updates` in `Core` holds what is specific to this app.
 - `changelog.d`: one fragment for each change that users notice. Don't edit `CHANGELOG.md`.
