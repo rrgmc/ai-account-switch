@@ -1,1 +1,0 @@
-- The app has its own icon.
