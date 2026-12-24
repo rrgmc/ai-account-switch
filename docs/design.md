@@ -386,8 +386,12 @@ Test:
 Before the release:
 
 - [ ] Make the repository public, and create the [update keys](#update-feed).
-- [ ] Check Anthropic's terms on using several accounts, and its rules on using its name. Describe the app as unofficial.
+- [x] Describe the app as unofficial. The README does.
 - [x] Credit MultiClaude and Juggler in the README.
+
+Later, and not a condition for the release:
+
+- [ ] Check Anthropic's terms on using several accounts, and its rules on using its name.
 
 ### 4. ChatGPT
 
