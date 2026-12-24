@@ -7,18 +7,18 @@ options:
 packages:
   AccountSwitchCore:
     path: ../Core
-  Sparkle:
-    url: https://github.com/sparkle-project/Sparkle
-    exactVersion: 2.11.1
+  # The same version as in Core/Package.swift.
+  personal-ai-shared:
+    url: https://github.com/RangelReale/personal-ai-shared
+    exactVersion: 0.4.0
 settings:
   base:
     SWIFT_VERSION: "6.0"
     # For local builds. A release takes its version from the tag (scripts/release-macos.sh).
     MARKETING_VERSION: 0.1.0
     CURRENT_PROJECT_VERSION: 1
-    # Local builds are signed ad hoc. With the hardened runtime, macOS then refuses to load Sparkle,
-    # because the app and the framework have no common team. A release needs a Developer ID, and
-    # ENABLE_HARDENED_RUNTIME=YES for the notarization.
+    # Local builds are signed ad hoc. scripts/release-macos.sh signs a release with a Developer ID and
+    # the hardened runtime.
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
     ENABLE_HARDENED_RUNTIME: false
@@ -32,15 +32,15 @@ targets:
       - package: AccountSwitchCore
       - package: AccountSwitchCore
         product: CopyIcons
-      - package: Sparkle
+      - package: personal-ai-shared
+        product: UpdateCheck
     settings:
       base:
         PRODUCT_NAME: AI Account Switch
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        # Where the app finds its updates, and the key that signs them. While one is empty, the app
-        # never looks for updates. Only scripts/release-macos.sh passes the real ones.
-        SPARKLE_FEED_URL: ""
-        SPARKLE_PUBLIC_KEY: ""
+        # The update.json that says which version is the newest. While this is empty, the app never
+        # looks. Only scripts/release-macos.sh passes the real address.
+        UPDATE_MANIFEST_URL: ""
         PRODUCT_MODULE_NAME: AIAccountSwitch
         PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.ai-account-switch
       # macOS registers every build, so a Debug build must not declare the real scheme. To build
@@ -58,14 +58,7 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         NSHumanReadableCopyright: Copyright © 2026 Rangel Reale
         NSAppleEventsUsageDescription: AI Account Switch gives each link to the account that you chose.
-        SUFeedURL: $(SPARKLE_FEED_URL)
-        SUPublicEDKey: $(SPARKLE_PUBLIC_KEY)
-        # Accept only a signed feed for this app, and check an update before unpacking it.
-        SURequireSignedFeed: true
-        SURequireFeedBundleIdentifier: true
-        SUVerifyUpdateBeforeExtraction: true
-        # Without this, Sparkle asks in a dialog of its own. The General page has the switch.
-        SUEnableAutomaticChecks: true
+        UpdateManifestURL: $(UPDATE_MANIFEST_URL)
         CFBundleURLTypes:
           - CFBundleURLName: com.rrgmc.ai-account-switch.account-link
             CFBundleTypeRole: Editor

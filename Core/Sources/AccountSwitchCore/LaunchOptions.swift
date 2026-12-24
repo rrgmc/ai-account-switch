@@ -20,8 +20,8 @@ public struct LaunchOptions: Equatable, Sendable {
         public var makesCopies = false
         /// Show the first-run setup.
         public var showsSetup = false
-        /// Look for updates in a feed on this Mac, to test an update.
-        public var testsUpdates = false
+        /// A manifest on this Mac, to test the look for a newer version. Without it, the demo never looks.
+        public var updateManifest: URL?
     }
 
     public enum SettingsPage: String, Sendable {
@@ -32,6 +32,8 @@ public struct LaunchOptions: Equatable, Sendable {
         case missingValue(String)
         case unknownPage(String)
         case demoOptionWithoutDemo
+        /// The demo never asks GitHub.
+        case manifestNotOnThisMac
         /// The demo must never touch the real accounts.
         case realFolder
     }
@@ -53,10 +55,11 @@ public struct LaunchOptions: Equatable, Sendable {
         let render = try value(of: "--demo-render")
         let choice = try value(of: "--demo-choose")
         let page = try value(of: "--demo-settings")
-        let flags = ["--demo-default-app", "--demo-copies", "--demo-setup", "--demo-updates"].filter(arguments.contains)
+        let updates = try value(of: "--demo-updates")
+        let flags = ["--demo-default-app", "--demo-copies", "--demo-setup"].filter(arguments.contains)
 
         guard arguments.contains("--demo") || (demoByDefault && !arguments.contains("--live")) else {
-            guard folder == nil, target == nil, render == nil, choice == nil, page == nil, flags.isEmpty else {
+            guard folder == nil, target == nil, render == nil, choice == nil, page == nil, updates == nil, flags.isEmpty else {
                 throw Problem.demoOptionWithoutDemo
             }
             return
@@ -72,7 +75,12 @@ public struct LaunchOptions: Equatable, Sendable {
                 return page
             },
             makesCopies: flags.contains("--demo-copies"), showsSetup: flags.contains("--demo-setup"),
-            testsUpdates: flags.contains("--demo-updates"))
+            updateManifest: try updates.map { text in
+                guard let url = URL(string: text), url.scheme == "http", url.host() == "localhost" else {
+                    throw Problem.manifestNotOnThisMac
+                }
+                return url
+            })
         let real = FolderKey(realFolder.path)
         guard !real.contains(FolderKey(demo.folder.path)), !FolderKey(demo.folder.path).contains(real) else {
             throw Problem.realFolder

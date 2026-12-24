@@ -1,9 +1,10 @@
 import AccountSwitchCore
 import ServiceManagement
 import SwiftUI
+import UpdateCheck
 
 extension Bundle {
-    fileprivate var version: String { object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?" }
+    var version: String { object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?" }
 }
 
 /// The settings that don't belong to one account or to the links.
@@ -89,18 +90,45 @@ struct ControlSetting: View {
 
 private struct UpdateSetting: View {
     @Bindable var updates: Updates
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        LabeledContent("Version", value: Bundle.main.version)
-        switch updates.source {
-        case .feed:
-            Toggle("Check for updates automatically", isOn: $updates.checksAutomatically)
-            HStack {
-                Spacer()
-                Button("Check now", action: updates.check)
+        LabeledContent("Version", value: updates.currentVersion)
+        if updates.canCheck {
+            Toggle("Check for updates", isOn: $updates.checksAutomatically)
+            if let newest = updates.newest {
+                LabeledContent {
+                    if updates.announced != nil { Button("Skip this version", action: updates.skip) }
+                    Button("Download…") { openURL(newest.downloadURL) }
+                } label: {
+                    Text("Version \(newest.version) is available")
+                    Text("Open the disk image, quit AI Account Switch, and drag the new version to Applications.")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                let notes = plainNotes(newest.notes).replacing(/\n{2,}/, with: "\n")
+                if !notes.isEmpty {
+                    ScrollView {
+                        Text(notes)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(height: 90)
+                }
             }
-        case .notConfigured, .testBuild:
-            Explanation("This build has no updates. To get a newer version, install it yourself.")
+            HStack {
+                switch updates.answer {
+                case .none: EmptyView()
+                case .checking: Explanation("Checking…")
+                case .upToDate: Explanation("You have the newest version.")
+                case .failed: WarningLabel("The check didn't work. Try again later.")
+                }
+                Spacer()
+                Button("Check now") { Task { await updates.check() } }.disabled(updates.answer == .checking)
+            }
+        } else {
+            Explanation("This build doesn't look for updates. To get a newer version, install it yourself.")
         }
     }
 }

@@ -1,0 +1,1 @@
+- The app no longer installs updates by itself. It tells you in the menu bar when a new version is out, and the General page has its notes, a button to download it and one to skip it. Version 0.2.0 can't find this version, so install it yourself once.

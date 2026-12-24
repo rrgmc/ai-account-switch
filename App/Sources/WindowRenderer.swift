@@ -2,6 +2,7 @@ import AccountSwitchCore
 import AppKit
 import CopyIcons
 import SwiftUI
+import UpdateCheck
 
 /// Writes each window with invented content to a PNG. The views draw themselves, so macOS doesn't
 /// ask for the screen recording permission.
@@ -53,10 +54,10 @@ struct WindowRenderer {
         }
 
         @MainActor
-        func general(_ source: UpdateSource = .notConfigured) -> GeneralSettings {
+        func general(_ check: Updates.Check? = nil) -> GeneralSettings {
             GeneralSettings(
                 login: StartAtLogin(item: login), control: ControlAccess(directory: directory, runtime: runtime),
-                updates: Updates(source: source, starts: false))
+                updates: Updates(currentVersion: "1.1.0", settings: directory.settings, log: { _ in }, check: check))
         }
     }
 
@@ -327,8 +328,21 @@ struct WindowRenderer {
         let off = sample.general()
         await off.control.check()
         sample.login.status = .on
-        let on = sample.general(.feed(URL(string: "https://example.com/appcast.xml")!))
+        let on = sample.general { state, _ in .init(outcome: .upToDate, state: state) }
         await on.control.check()
+        await on.updates.check()
+        let newer = try Sample("general-newer", catalog: catalog)
+        newer.login.status = .on
+        let manifest = """
+            {"schema": 1, "version": "1.2.0", "url": "https://example.com/1.2.0",
+             "notes": "### Added\\n\\n- **Invented accounts** can be sorted.\\n\\n### Fixed\\n\\n- The `demo` keeps its window."}
+            """
+        let found = newer.general { state, _ in .init(outcome: .upToDate, state: state, manifest: manifest) }
+        await found.control.check()
+        await found.updates.check()
+        let offline = sample.general { state, _ in .init(outcome: .failed(.noAnswer), state: state) }
+        await offline.control.check()
+        await offline.updates.check()
 
         let empty = try Sample("general-empty", catalog: catalog, empty: true)
         empty.login.status = .needsApproval
@@ -342,7 +356,8 @@ struct WindowRenderer {
         let notAsked = denied.general()
         await notAsked.control.check()
         return onBackground([
-            ("general-off", page(off)), ("general-on-with-updates", page(on)), ("general-needs-approval", page(approval)),
+            ("general-off", page(off)), ("general-newest", page(on)), ("general-newer-version", page(found)),
+            ("general-check-failed", page(offline)), ("general-needs-approval", page(approval)),
             ("general-control-denied", page(refused)), ("general-control-not-asked", page(notAsked)),
         ])
     }

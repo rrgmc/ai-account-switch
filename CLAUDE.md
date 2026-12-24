@@ -23,12 +23,9 @@ xcodebuild -project App/AIAccountSwitch.xcodeproj -scheme AIAccountSwitch -confi
 
 # The release's disk image, signed ad hoc, not notarized, with the test scheme
 bash scripts/release-macos.sh 0.1.0 --test
-
-# An update between two test builds, with a throwaway key and a local feed. --show lets you click
-bash scripts/test-update.sh
 ```
 
-- `--demo-folder <folder>` sets the demo's data folder. `--demo-choose <ID>` answers each chooser. `--demo-settings links`, `accounts` or `general` opens that page. `--demo-setup` shows the first-run setup. `--demo-updates` accepts a feed on `http://localhost`, and is for `scripts/test-update.sh`.
+- `--demo-folder <folder>` sets the demo's data folder. `--demo-choose <ID>` answers each chooser. `--demo-settings links`, `accounts` or `general` opens that page. `--demo-setup` shows the first-run setup. `--demo-updates http://localhost:<port>/update.json` looks for a newer version there. Serve the file with `python3 -m http.server`.
 - In the demo, `ai-account-switch-test://` takes the place of `claude://`, also inside account links.
 - `--demo-default-app` lets the demo change the default app of the test scheme in macOS. Without it, only an invented system changes. Link Target declares the test scheme too, so `open` without `-a` can start it.
 - With `--demo-target`, `--demo-copies` gives each closed account a copy in the demo's own home folder. Start one with `open -n` and no arguments to test a correction. Afterwards, unregister the copies with `lsregister -u`.
@@ -46,7 +43,7 @@ bash scripts/test-update.sh
 - `App/AppIcon.icon`: the app icon, an Icon Composer document. Draw its layers as filled outlines, without strokes. The [lessons](docs/lessons-learned.md#app-icon) say why.
 - `App/Assets.xcassets`: the menu bar icon, which repeats the symbols of the app icon. Change both together.
 - `scripts/release-macos.sh`: tests, builds, signs and notarizes the disk image. A tag `vX.Y.Z` starts `.github/workflows/release.yml`, which runs it and publishes the GitHub release. The tag is the version. Without `--test`, the build declares `claude`, so leave that to the workflow.
-- `scripts/make-appcast.sh`: signs the disk image for Sparkle and writes the signed update feed, `appcast.xml`. A prerelease gets none. The [design](docs/design.md#update-feed) says where the feed and the keys are.
+- The module `UpdateCheck` comes from [personal-ai-shared](https://github.com/RangelReale/personal-ai-shared) by tag, in `Core/Package.swift` and `App/project.yml`. Change its behaviour there. `Updates` in `Core` holds what is specific to this app.
 - `changelog.d`: one fragment for each change that users notice. Don't edit `CHANGELOG.md`.
 
 ## Rules
@@ -58,8 +55,7 @@ bash scripts/test-update.sh
 - **Take the links only when the user asks, at our start, and after a start of Claude.** At other times only report who has them, so that two apps don't take them from each other in a loop.
 - **Quit only a process that `AccountDirectory.accountStartedWrongly` accepts,** check it again just before, and never use force.
 - **Change only copies in our own folder,** which `AppCatalog.isOwnCopy` decides, and nothing in their `Contents`. Never delete or move an account's folders.
-- **Give no feed to a Debug or `--test` build,** and never print or save the private update key. Only the user creates or enters keys.
-- **Keep the hardened runtime off for ad hoc signing.** Such an app can't load Sparkle.
+- **Give no `UPDATE_MANIFEST_URL` to a Debug or `--test` build.** Only a release looks for a newer version.
 - **A process that can't be read is unknown,** and never the default account.
 - **A Debug build is a demo by default,** because a link can start any build that macOS has registered. Only `AppEnvironment.live` may know the real apps and the real data folder. A Release build always uses the real accounts.
 - `accounts.json` is a public format, described in the design. Private settings go in `PrivateSettings`, with a default for each new field.

@@ -101,14 +101,19 @@ struct LaunchOptionsTests {
         #expect(throws: LaunchOptions.Problem.missingValue("--demo-target")) {
             try options("--demo", "--demo-target", "--demo-render", "/x")
         }
-        for flag in ["--demo-default-app", "--demo-copies", "--demo-setup", "--demo-updates"] {
+        for flag in ["--demo-default-app", "--demo-copies", "--demo-setup"] {
             #expect(throws: LaunchOptions.Problem.demoOptionWithoutDemo) { try options(flag) }
         }
         #expect(throws: LaunchOptions.Problem.demoOptionWithoutDemo) { try options("--demo-settings", "links") }
         #expect(throws: LaunchOptions.Problem.unknownPage("x")) { try options("--demo", "--demo-settings", "x") }
         #expect(try options("--demo").demo?.usesRealDefaultApp == false)
-        #expect(try options("--demo").demo?.testsUpdates == false)
-        #expect(try options("--demo", "--demo-updates").demo?.testsUpdates == true)
+        #expect(try options("--demo").demo?.updateManifest == nil)
+        let manifest = "http://localhost:8000/update.json"
+        #expect(try options("--demo", "--demo-updates", manifest).demo?.updateManifest == URL(string: manifest))
+        #expect(throws: LaunchOptions.Problem.demoOptionWithoutDemo) { try options("--demo-updates", manifest) }
+        for other in ["https://github.com/x/update.json", "http://localhost.example.com/x", "/tmp/update.json"] {
+            #expect(throws: LaunchOptions.Problem.manifestNotOnThisMac) { try options("--demo", "--demo-updates", other) }
+        }
         #expect(try options("--demo", "--demo-default-app").demo?.usesRealDefaultApp == true)
         let flags = try options("--demo", "--demo-copies", "--demo-setup").demo
         #expect(flags?.makesCopies == true && flags?.showsSetup == true && flags?.usesRealDefaultApp == false)

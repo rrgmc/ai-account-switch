@@ -12,14 +12,10 @@ name: Release
 #   NOTARY_API_KEY              the contents of an App Store Connect API key's .p8 file
 #   NOTARY_API_KEY_ID           the ID of that key
 #   NOTARY_API_ISSUER           the issuer ID of that key
-#   SPARKLE_PRIVATE_KEY         the private key that signs updates, as Sparkle's generate_keys -x
-#                               writes it
-# and this variable of the same environment:
-#   SPARKLE_PUBLIC_KEY          the public key that belongs to it, which goes into the app
 # Without them the build fails, and nothing is published.
 #
-# The release also gets appcast.xml, the feed in which installed copies find the update. A
-# prerelease gets none. The feed needs a public repository.
+# The release also gets update.json, in which installed copies see that it is newer. They read it from
+# the latest release, which is never a prerelease. This needs a public repository.
 run-name: Release ${{ github.ref_name }}
 
 on:
@@ -60,15 +56,13 @@ jobs:
           NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
           NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
           NOTARY_API_ISSUER: ${{ secrets.NOTARY_API_ISSUER }}
-          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
         run: |
           missing=()
-          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD NOTARY_API_KEY NOTARY_API_KEY_ID NOTARY_API_ISSUER SPARKLE_PRIVATE_KEY SPARKLE_PUBLIC_KEY; do
+          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD NOTARY_API_KEY NOTARY_API_KEY_ID NOTARY_API_ISSUER; do
             [ -n "${!name}" ] || missing+=("$name")
           done
           if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Secrets or variables missing in the environment release: ${missing[*]}"
+            echo "::error::Secrets missing in the environment release: ${missing[*]}"
             exit 1
           fi
           umask 077
@@ -94,16 +88,12 @@ jobs:
           NOTARY_KEY: ${{ runner.temp }}/notary.p8
           NOTARY_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_API_ISSUER }}
-          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
         run: bash scripts/release-macos.sh "$VERSION"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-macos
-          path: |
-            build/release/*.dmg
-            build/release/appcast.xml
+          path: build/release/*.dmg
           if-no-files-found: error
 
       - name: Remove the certificate and the notary key
@@ -122,3 +112,6 @@ jobs:
       version: ${{ needs.check.outputs.version }}
       prerelease: ${{ needs.check.outputs.prerelease }}
       title: AI Account Switch ${{ needs.check.outputs.version }}
+      update-manifest: true
+      update-assets: |
+        macos AI-Account-Switch-*-macos.dmg
