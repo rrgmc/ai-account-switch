@@ -295,7 +295,7 @@ Built, and tested with invented accounts and a stand-in app:
 - The panel, the basic chooser and the messages. The default account gets the name "Default", and the others get a name from their app folder.
 - Finding and opening accounts, and receiving account links, also when a link starts our app.
 - Delivery. macOS asks before our app may send a link to another app.
-- The wait for a closed account: until macOS reports that the app has started, and then 3 seconds.
+- The wait for a closed account: until macOS reports that the app has started, and then half a second. A further link to the same account waits 2.5 seconds more, because Claude [keeps only one link](lessons-learned.md#after-the-choice) before its window exists.
 
 With a real Claude, an account link opened a new chat in the right account. Our app was closed, and the link started it.
 
@@ -303,7 +303,7 @@ Test:
 
 - [ ] A link delivered to a real Claude opens the right session. Note what macOS asks. Links open the right session. We still have to note the text of the permission prompt.
 - [x] Links from a browser, from Terminal and from a Qt app arrive unchanged. Claude showed the text of a link from Chrome with encoded characters correctly. Session links from High Raven, a Qt app, opened a session of each account in the right one.
-- [ ] A link to a closed account arrives. Measure how long Claude needs to be ready, and look for a better signal than a fixed wait. A "new chat" link arrived, 3.4 seconds after we opened the account. 3 seconds of that are our fixed wait, so we still don't know how long Claude needs.
+- [ ] A link to a closed account arrives. Measure how long Claude needs to be ready, and look for a better signal than a fixed wait. With a wait of 3 seconds, a "new chat" link arrived. Claude's code keeps an early link, so we now wait half a second. This shorter wait isn't tested with Claude yet.
 - [x] The account comes forward from another Space. macOS switched to its Space.
 - [x] Links with a made-up code leave no trace of the code in the log. A cancelled sign-in link left none in the system log or in our data folder, and the text of a delivered link wasn't in our app's log.
 
