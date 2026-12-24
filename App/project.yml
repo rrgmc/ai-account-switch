@@ -36,7 +36,7 @@ targets:
       base:
         PRODUCT_NAME: AI Account Switch
         # Where the app finds its updates, and the key that signs them. While one is empty, the app
-        # never looks for updates. Pass both to xcodebuild for a release.
+        # never looks for updates. Only scripts/release-macos.sh passes the real ones.
         SPARKLE_FEED_URL: ""
         SPARKLE_PUBLIC_KEY: ""
         PRODUCT_MODULE_NAME: AIAccountSwitch
@@ -58,6 +58,10 @@ targets:
         NSAppleEventsUsageDescription: AI Account Switch gives each link to the account that you chose.
         SUFeedURL: $(SPARKLE_FEED_URL)
         SUPublicEDKey: $(SPARKLE_PUBLIC_KEY)
+        # Accept only a signed feed for this app, and check an update before unpacking it.
+        SURequireSignedFeed: true
+        SURequireFeedBundleIdentifier: true
+        SUVerifyUpdateBeforeExtraction: true
         # Without this, Sparkle asks in a dialog of its own. The General page has the switch.
         SUEnableAutomaticChecks: true
         CFBundleURLTypes:
