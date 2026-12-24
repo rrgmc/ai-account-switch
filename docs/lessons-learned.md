@@ -183,10 +183,10 @@ Return accepts, Escape cancels, and the arrow keys or number keys choose. Custom
 ### After the choice
 
 - **Cancel drops the link.** Never fall back to another account.
-- **Closed account:** open it, wait until it is ready, then deliver. MultiClaude's fork checks every half second for up to 30 seconds, then waits 3 more. A new chat opened when we waited until macOS reported the start, and then 3 seconds. (Tested once) Such a long wait seems unnecessary:
-  - Claude listens for links from the start of its main script. Before its window exists, it keeps a link and opens it with the window. While its page loads, it waits for the page. (Code)
-  - macOS reported the start after 0.4 to 0.7 seconds, Claude's window existed after 0.7 and 1.1 seconds, and Claude accepted typing after 2.3 seconds. (Tested)
-  - Before its window exists, Claude keeps only one link. A second one replaces it. (Code)
+- **Closed account:** open it, wait until it is ready, then deliver. MultiClaude's fork checks every half second for up to 30 seconds, then waits 3 more. A link that arrives too early is partly lost:
+  - Half a second after macOS reported the start, a "new chat" link with text opened Claude without the text. Claude's log said `navigateTo loadURL rejected`. A second link, sent 2.6 seconds later, kept its text. (Tested)
+  - From its code, we expected Claude to keep such a link until its page is ready. (Code) So a link that seems to arrive isn't proof. Test with a link whose text you can see.
+  - macOS reported the start after 0.4 to 0.7 seconds, Claude's window existed after 0.5 to 1.1 seconds, and Claude accepted typing after 2.3 seconds. (Tested)
 - **Failed delivery:** say so and name the account. Don't try another one.
 - **Confirm success** briefly, such as "Sent to Work", and bring that window forward. macOS reports only that the link was sent, not that Claude accepted it.
 
@@ -260,7 +260,7 @@ These answers affect the design, so get them before building much. [Design](desi
 1. **Do connector sign-ins arrive as `claude://` links while another app receives them?** Yes, as a link to the page where the sign-in started. (Tested with a Claude Code session and a new chat)
 2. **What happens when a connector link goes to the wrong account?** Does it fail with a message, fail silently, or connect to the wrong account?
 3. **Does an Apple Event delivered to a real Claude finish the sign-in?** Note any permission request from macOS.
-4. **How long after opening is an account ready for a link?** As soon as macOS reports that it has started, according to Claude's code. This isn't tested yet.
+4. **How long after opening is an account ready for a link?** Half a second after macOS reports the start is too early, and 3 seconds later was enough. (Tested) We know no better sign than a fixed wait.
 5. **Does "the account in front when the browser opened" pick the right account?** Record it during normal use for a few days.
 6. **Does `CLAUDE_USER_DATA_DIR` work in place of `--user-data-dir`?** It would give each account its own log.
 
