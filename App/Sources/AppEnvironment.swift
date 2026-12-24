@@ -26,7 +26,7 @@ struct AppEnvironment {
     static func live() -> AppEnvironment {
         let catalog = AppCatalog(home: FileManager.default.homeDirectoryForCurrentUser.path)
         let runtime = SystemRuntime(
-            catalog: catalog, readiness: LaunchThenSettle(), mayAskForPermission: true)
+            catalog: catalog, readiness: LaunchThenSettle(settleTime: .seconds(3)), mayAskForPermission: true)
         return AppEnvironment(
             catalog: catalog, runtime: runtime, defaultApps: SystemDefaultApps(scheme: SupportedApp.claude.scheme),
             copies: AppCopies(catalog: catalog, setIcon: IconPainter.set(_:original:copy:)),
@@ -50,7 +50,7 @@ struct AppEnvironment {
             app.originalPaths = [target.path]
             catalog = AppCatalog(apps: [app], home: home)
             runtime = SystemRuntime(
-                catalog: catalog, readiness: LaunchThenSettle(),
+                catalog: catalog, readiness: LaunchThenSettle(settleTime: .milliseconds(500)),
                 mayAskForPermission: false)
             // The copies are in the demo's home folder, and its Trash is there too.
             let trash = options.folder.appending(path: "Trash", directoryHint: .isDirectory)

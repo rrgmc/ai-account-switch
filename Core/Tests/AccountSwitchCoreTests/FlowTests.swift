@@ -55,16 +55,6 @@ final class FakeRuntime: AccountRuntime {
         if let ready { throw ready }
     }
 
-    /// The number of links that were sent before each wait for another one.
-    var settled: [Int] = []
-    var whileSettling: (() -> Void)?
-
-    func waitUntilSettled(_ process: ProcessIdentity) async {
-        settled.append(sent.count)
-        for _ in 0..<5 { await Task.yield() }
-        whileSettling?()
-    }
-
     func permission(for process: ProcessIdentity, ask: Bool) async -> ControlPermission {
         if ask { asked += 1 }
         return ask ? permissionAfterAsking : permissionNow
@@ -270,29 +260,6 @@ struct FlowTests {
         receive("work/claude://claude.ai/chat/1")
         await settle()
         #expect(runtime.sent.isEmpty && coordinator.unfinished == 0)
-    }
-
-    @Test func onlyFurtherLinksWaitUntilTheAccountHasSettled() async {
-        receive("work/claude://claude.ai/chat/1")
-        receive("work/claude://claude.ai/chat/2")
-        await settle()
-        #expect(runtime.opened.count == 1)
-        #expect(runtime.sent.map(\.link) == ["claude://claude.ai/chat/1", "claude://claude.ai/chat/2"])
-        #expect(runtime.settled == [1])
-        // Another account gets its first link at once.
-        receive("home/claude://claude.ai/chat/3")
-        await settle()
-        #expect(runtime.sent.count == 3 && runtime.settled == [1])
-    }
-
-    @Test func accountThatStopsBeforeAFurtherLinkDoesNotGetIt() async {
-        let runtime = runtime
-        runtime.whileSettling = { runtime.running = [] }
-        receive("work/claude://claude.ai/chat/1")
-        receive("work/claude://claude.ai/chat/2")
-        await settle()
-        #expect(runtime.sent.map(\.link) == ["claude://claude.ai/chat/1"])
-        #expect(coordinator.lastResult == "chat, not delivered to Work")
     }
 
     @Test func reusedProcessIDDoesNotGetTheLink() async {
