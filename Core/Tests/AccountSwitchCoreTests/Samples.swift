@@ -10,7 +10,9 @@ let otherApp = SupportedApp(
     linkPatterns: [
         LinkPattern(host: "threads", kind: LinkKind(name: "thread", purpose: "Open a thread", group: .chats)),
     ],
-    unknownKind: LinkKind(name: "unknown link", purpose: "Open an Other link", group: .unknown))
+    groupNames: [.chats: LinkGroupName("Threads", inSentence: "threads")],
+    unknownKind: LinkKind(name: "unknown link", purpose: "Open an Other link", group: .unknown),
+    folderContents: "")
 
 let catalog = AppCatalog(apps: [.claude, otherApp], home: "/Users/you")
 

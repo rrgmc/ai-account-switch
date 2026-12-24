@@ -619,7 +619,7 @@ struct OldFilesTests {
         #expect(!directory.settings.value.isSetUp)
         directory.finishSetup()
         let settings = try SettingsFile(folder: folder.url).read()
-        #expect(settings.isSetUp && settings.links.isOn && settings.rules["claude", .chats] == .account(id))
+        #expect(settings.isSetUp && settings.links["claude"]?.isOn == true && settings.rules["claude", .chats] == .account(id))
     }
 
     @Test func oneWrongCopyDoesNotLoseTheOthers() throws {

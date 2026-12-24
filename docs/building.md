@@ -32,8 +32,8 @@ open -n -a "$PWD/build/Build/Products/Debug/AI Account Switch.app" --args --demo
 ```
 
 - With `--live` in place of `--demo`, a Debug build uses your real accounts.
-- In a Debug build, `ai-account-switch-test://` takes the place of `claude://`, so that macOS never sends it your real links.
-- A Release build always uses the real accounts, and declares `claude://` unless you change it. To build one that macOS doesn't consider for your Claude links, add `CLAUDE_LINK_SCHEME=ai-account-switch-test` to the `xcodebuild` command.
+- In a Debug build, `ai-account-switch-test://` takes the place of `claude://`, and `ai-account-switch-test-chatgpt://` that of `codex://`. macOS therefore never sends it your real links.
+- A Release build always uses the real accounts, and declares `claude://` and `codex://` unless you change it. To build one that macOS doesn't consider for your real links, add `LINK_SCHEMES=test` to the `xcodebuild` command.
 
 [CLAUDE.md](../CLAUDE.md) lists the other options of the demo, the parts of the source code, and the rules for changes.
 
@@ -64,7 +64,7 @@ cp "build/AppIcon.iconset/icon_128x128@2x.png" icon/ai-account-switch-256.png
 
 A tag `vX.Y.Z` on `master` starts the [release workflow](../.github/workflows/release.yml). It tests and builds the app for Apple silicon and Intel, signs it, has Apple notarize it, and publishes the disk image on GitHub. The tag is the version.
 
-To make a disk image on your Mac without a certificate, use `--test`. It is signed ad hoc, which means without an identity. It isn't notarized, and it uses the test scheme:
+To make a disk image on your Mac without a certificate, use `--test`. It is signed ad hoc, which means without an identity. It isn't notarized, and it declares the test links:
 
 ```bash
 bash scripts/release-macos.sh 0.1.0 --test

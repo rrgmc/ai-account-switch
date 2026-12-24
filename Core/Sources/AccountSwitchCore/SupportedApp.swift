@@ -14,6 +14,9 @@ public struct SupportedApp: Sendable, Hashable {
     /// The scheme of its links, in lower case.
     public var scheme: String
     public var appFolder: FolderSetting
+    /// A second setting that must have the same app folder. We pass both. A process where they differ
+    /// can't be matched to an account.
+    public var appFolderAgain: FolderSetting?
     public var codeFolder: FolderSetting
     /// The folders that the app uses when nothing is set. `~` is the home folder.
     public var defaultAppFolder: String
@@ -26,10 +29,45 @@ public struct SupportedApp: Sendable, Hashable {
     /// The app's own variables start with this.
     public var variablePrefix: String
     public var linkPatterns: [LinkPattern]
+    /// What the settings call the groups of links whose rule can be changed.
+    public var groupNames: [LinkGroup: LinkGroupName]
     public var unknownKind: LinkKind
-    /// The links that name a session, and the folder in the code folder that lists the sessions.
+    /// The links that name a session, and where the code folder has the sessions.
     public var sessionPatterns: [SessionPattern] = []
-    public var sessionFolder = "sessions"
+    public var sessionStore = SessionStore.runningProcesses(folder: "sessions")
+    /// What the app calls a session.
+    public var sessionNoun = "session"
+    /// What each of the two folders keeps, for the user.
+    public var folderContents: String
+}
+
+/// What the user sees for a group of links.
+public struct LinkGroupName: Sendable, Hashable {
+    public let title: String
+    /// After "Remember for" and "Saved for".
+    public let inSentence: String
+
+    public init(_ title: String, inSentence: String? = nil) {
+        self.title = title
+        self.inSentence = inSentence ?? title
+    }
+}
+
+extension SupportedApp {
+    /// The groups of this app's links whose rule can be changed, in the order of the settings.
+    public var changeableGroups: [LinkGroup] {
+        LinkGroup.allCases.filter { group in
+            !group.alwaysAsks && linkPatterns.contains { $0.kind.group == group }
+        }
+    }
+
+    public func name(of group: LinkGroup) -> LinkGroupName {
+        switch group {
+        case .signIn: LinkGroupName("Sign-in and connectors", inSentence: "sign-in and connectors")
+        case .unknown: LinkGroupName("Unknown links", inSentence: "unknown links")
+        case .chats, .sessions, .cowork: groupNames[group] ?? LinkGroupName(group.rawValue)
+        }
+    }
 }
 
 extension SupportedApp {
@@ -46,6 +84,11 @@ extension SupportedApp {
         unsupportedVariables: ["CLAUDE_USER_DATA_DIR"],
         variablePrefix: "CLAUDE",
         linkPatterns: claudeLinks,
+        groupNames: [
+            .chats: LinkGroupName("Chats and projects", inSentence: "chats and projects"),
+            .sessions: LinkGroupName("Claude Code sessions"),
+            .cowork: LinkGroupName("Cowork"),
+        ],
         unknownKind: LinkKind(name: "unknown link", purpose: "Open a Claude link", group: .unknown),
         sessionPatterns: [
             SessionPattern(host: "claude.ai", path: "/epitaxy", place: .path, field: "hostSessionId"),
@@ -53,7 +96,9 @@ extension SupportedApp {
                 host: "claude.ai", path: "/code", place: .path, field: "bridgeSessionId",
                 prefixes: ["session_", "cse_"]),
             SessionPattern(host: "resume", place: .query("session"), field: "sessionId"),
-        ]
+        ],
+        folderContents:
+            "The app folder keeps the sign-in and the connectors. The code folder keeps the Claude Code sessions."
     )
 
     private static let claudeLinks: [LinkPattern] = {
@@ -83,12 +128,62 @@ extension SupportedApp {
     }()
 }
 
+extension SupportedApp {
+    /// The ChatGPT desktop app, which grew out of the Codex app and still has its names.
+    ///
+    /// Its own code reads the variable, and its browser engine reads the argument. ChatGPT passes both
+    /// when it opens a second profile, and so do we.
+    public static let chatGPT = SupportedApp(
+        id: "chatgpt",
+        name: "ChatGPT",
+        bundleID: "com.openai.codex",
+        scheme: "codex",
+        appFolder: .variable("CODEX_ELECTRON_USER_DATA_PATH"),
+        appFolderAgain: .argument("user-data-dir"),
+        codeFolder: .variable("CODEX_HOME"),
+        defaultAppFolder: "~/Library/Application Support/Codex",
+        defaultCodeFolder: "~/.codex",
+        originalPaths: ["/Applications/ChatGPT.app", "~/Applications/ChatGPT.app"],
+        variablePrefix: "CODEX",
+        linkPatterns: chatGPTLinks,
+        groupNames: [
+            .chats: LinkGroupName("New and shared chats", inSentence: "new and shared chats"),
+            .sessions: LinkGroupName("Existing chats", inSentence: "existing chats"),
+        ],
+        unknownKind: LinkKind(name: "unknown link", purpose: "Open a ChatGPT link", group: .unknown),
+        sessionPatterns: [
+            SessionPattern(host: "threads", path: "/wake", place: .path, form: .uuid),
+            SessionPattern(host: "threads", place: .path, form: .uuid),
+        ],
+        sessionStore: .fileNames(folders: ["sessions", "archived_sessions"], prefix: "rollout-"),
+        sessionNoun: "chat",
+        folderContents:
+            "The app folder keeps the browser sessions. The code folder keeps the sign-in, the settings and the chats."
+    )
+
+    private static let chatGPTLinks: [LinkPattern] = {
+        let connector = LinkKind(
+            name: "connector sign-in", purpose: "Finish connecting a connector", group: .signIn)
+        let newChat = LinkKind(name: "new chat", purpose: "Start a new chat", group: .chats)
+        let shared = LinkKind(name: "shared chat", purpose: "Open a shared chat", group: .chats)
+        let chat = LinkKind(name: "chat", purpose: "Open a chat", group: .sessions)
+        return [
+            LinkPattern(host: "connector", path: "/oauth_callback", kind: connector),
+            LinkPattern(host: "new", kind: newChat),
+            LinkPattern(host: "threads", path: "/new", kind: newChat),
+            LinkPattern(host: "chatgpt", path: "/share", kind: shared),
+            LinkPattern(host: "shared-thread", kind: shared),
+            LinkPattern(host: "threads", kind: chat),
+        ]
+    }()
+}
+
 /// The supported apps, and the home folder that their default folders are in.
 public struct AppCatalog: Sendable {
     public let apps: [SupportedApp]
     public let home: String
 
-    public init(apps: [SupportedApp] = [.claude], home: String) {
+    public init(apps: [SupportedApp] = [.claude, .chatGPT], home: String) {
         self.apps = apps
         self.home = home
     }
@@ -99,6 +194,9 @@ public struct AppCatalog: Sendable {
         guard let scheme = link.scheme else { return nil }
         return apps.first { $0.scheme == scheme }
     }
+
+    /// "Claude or ChatGPT".
+    public var appNames: String { apps.map(\.name).joined(separator: " or ") }
 
     public func defaultAppFolder(of app: SupportedApp) -> String { expand(app.defaultAppFolder) }
     public func defaultCodeFolder(of app: SupportedApp) -> String { expand(app.defaultCodeFolder) }
@@ -123,6 +221,10 @@ public struct AppCatalog: Sendable {
         return accounts.first { $0.id == .default } ?? accounts.first { $0.id == marked[app.id] }
             ?? accounts.first(where: usesOriginalApp)
     }
+
+    /// Only accounts of the first app can have the ID "default". A link that has only this ID goes to the
+    /// first app's default account, and never past an account that has the ID itself.
+    public func canHaveIDDefault(_ app: SupportedApp) -> Bool { app.id == apps.first?.id }
 
     /// The account that an account link with this ID names. `app` is the app of the real link.
     func account(

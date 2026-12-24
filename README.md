@@ -2,22 +2,24 @@
 
 # AI Account Switch
 
-Use several Claude desktop accounts on one Mac, side by side. AI Account Switch is a menu bar app that gives each account its own Claude app, and it opens each link in the right account.
+Use several Claude or ChatGPT desktop accounts on one Mac, side by side. AI Account Switch is a menu bar app that gives each account its own app, and it opens each link in the right account.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/menu-dark.png">
-  <img src="docs/screenshots/menu-light.png" width="322" alt="The menu, with the accounts Personal, Work and Client, and whether each one is open.">
+  <img src="docs/screenshots/menu-light.png" width="322" alt="The menu, with three Claude accounts and two ChatGPT accounts, and whether each one is open.">
 </picture>
 
-- **All accounts at once.** Each account stays signed in, with its own chats, connectors and Claude Code sessions.
+- **All accounts at once.** Each account stays signed in, with its own chats, connectors and coding sessions.
 - **One Dock icon for each account.** Each has the color and first letter of its account.
 - **Links open in the right account.** When the app can't tell which account a link is for, it asks you.
 
-This is an unofficial app. Anthropic didn't make it and doesn't endorse it. The screenshots show invented accounts.
+This is an unofficial app. Anthropic and OpenAI didn't make it and don't endorse it. The screenshots show invented accounts.
+
+**ChatGPT is new.** It comes with the version after 0.4.0, and it isn't tested with real ChatGPT accounts yet.
 
 ## Install
 
-You need macOS 14 or later, on Apple silicon or Intel, and the Claude desktop app.
+You need macOS 14 or later, on Apple silicon or Intel, and the Claude or ChatGPT desktop app.
 
 1. Download the disk image (`.dmg`) of the newest version from [Releases](https://github.com/rrgmc/ai-account-switch/releases/latest).
 2. Open it, and drag AI Account Switch to Applications.
@@ -25,16 +27,16 @@ You need macOS 14 or later, on Apple silicon or Intel, and the Claude desktop ap
 
 The setup shows the accounts that it found, and offers three settings. You can skip each one and change it later:
 
-- **Start at login.** We recommend this. When you open an account from the Dock, Claude can start with the wrong account. AI Account Switch corrects this, but only while it runs.
-- **Control Claude.** macOS asks you to allow this. The app needs it to pass links to Claude.
-- **Receive Claude links.** This is optional. [Links](#links) says what it does.
+- **Start at login.** We recommend this. When you open an account from the Dock, its app can start with the wrong account. AI Account Switch corrects this, but only while it runs.
+- **Control Claude** and **Control ChatGPT.** macOS asks you to allow this. AI Account Switch needs it to pass links to these apps.
+- **Receive Claude links** and **Receive ChatGPT links.** This is optional. [Links](#links) says what it does.
 
 ## Add an account
 
 1. Click the menu bar icon, and then **Settings**.
-2. On the **Accounts** page, click **Add account**.
+2. On the **Accounts** page, click **Add account**. If a menu opens, choose Claude or ChatGPT.
 3. Type a name, such as Work, and choose a color. The app fills in the rest.
-4. Click **Create account**, and then open the account. Claude asks you to sign in.
+4. Click **Create account**, and then open the account. Claude or ChatGPT asks you to sign in.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/new-account-dark.png">
@@ -45,17 +47,17 @@ To keep an account in the Dock, open it, and choose **Options > Keep in Dock** f
 
 To open an account or bring it forward, click it in the menu.
 
-When you remove an account, its copy of Claude goes to the Trash. Its folders stay on your Mac, with the sign-in and the sessions.
+When you remove an account, its copy of the app goes to the Trash. Its folders stay on your Mac, with the sign-in and the sessions.
 
 ## Links
 
-Web pages and other programs open Claude with links that start with `claude://`. macOS sends all of them to one app, whichever account they are for.
+Web pages and other programs open Claude with links that start with `claude://`, and ChatGPT with links that start with `codex://`. macOS sends all links of one kind to one app, whichever account they are for.
 
-Turn on **Receive Claude links** on the **Links** page of the settings, and AI Account Switch chooses the account:
+Turn on **Receive Claude links** or **Receive ChatGPT links** on the **Links** page of the settings, and AI Account Switch chooses the account:
 
-- A link to a Claude Code session opens in the account that has the session.
-- For other links, the app asks you. For chats, projects and Cowork, you can save your answer.
-- Links for signing in and for connectors always ask, because only you know which account they are for.
+- A link to a Claude Code session, or to an existing ChatGPT chat, opens in the account that has it.
+- For other links, the app asks you. For most kinds, such as chats, you can save your answer.
+- Links for signing in, for connectors and of an unknown kind always ask, because only you know which account they are for.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chooser-dark.png">
@@ -66,13 +68,13 @@ Click an account, or press its number.
 
 ### Links from other programs
 
-An account link names the account that opens it. It works even when **Receive Claude links** is off. Only links for signing in and links of an unknown kind still ask. For example, this link starts a new chat in the account with the ID `work`:
+An account link names the account that opens it. It works even when the app doesn't receive the plain links. Links for signing in and of an unknown kind still ask. For example, this link starts a new chat in the account with the ID `work`:
 
 ```text
 ai-account-switch://open/work/claude://claude.ai/new
 ```
 
-If a program lets you set the address that it opens, you can send its Claude links to one account. Choose **Copy account link** in the account's "…" menu, and add `/` and the place where the program puts the link.
+If a program lets you set the address that it opens, you can send its links to one account. Choose **Copy account link** in the account's "…" menu, and add `/` and the place where the program puts the link.
 
 For example, [High Raven](https://github.com/rrgmc/highraven) shows your Claude Code sessions and opens them in Claude. In its **Settings > App Links**, which comes with the version after 1.3.1, choose an account and type:
 
@@ -80,7 +82,7 @@ For example, [High Raven](https://github.com/rrgmc/highraven) shows your Claude 
 ai-account-switch://open/work/{link}
 ```
 
-Links with `default` in place of the ID go to your default account. That is the account of the original Claude app, until you click **Make default** for another account in the settings.
+Links with `default` in place of the ID go to your default account. That is the account of the original app, until you click **Make default** for another account in the settings. Claude and ChatGPT each have a default account, and the link decides which one is meant.
 
 ## Update
 
@@ -94,7 +96,7 @@ Report a problem or ask a question in [Issues](https://github.com/rrgmc/ai-accou
 
 - [Building](docs/building.md) says how to build and test the app.
 - [Design](docs/design.md) says how the app works and what is planned.
-- [Lessons learned](docs/lessons-learned.md) says how Claude and macOS behave.
+- [Lessons learned](docs/lessons-learned.md) says how Claude, ChatGPT and macOS behave.
 
 ## Credits
 

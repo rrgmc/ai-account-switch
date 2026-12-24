@@ -17,8 +17,10 @@ struct WindowRenderer {
     /// The invented accounts, with their receiver of links.
     private struct Sample {
         let directory: AccountDirectory
+        /// Those of Claude.
         let apps: InventedDefaultApps
         let receiver: LinkReceiver
+        let links: LinksOverview
         let runtime: any AccountRuntime
         let copies = InventedCopies()
         let manager: AccountManager
@@ -28,16 +30,19 @@ struct WindowRenderer {
         init(_ name: String, catalog: AppCatalog, empty: Bool = false) throws {
             let data = URL.temporaryDirectory.appending(path: "AI Account Switch Render/\(name)")
             try? FileManager.default.removeItem(at: data)
-            if !empty { try DemoData.write(to: data, catalog: catalog, target: nil) }
+            if !empty { try DemoData.write(to: data, catalog: catalog) }
             runtime = empty ? NoAccounts() : InventedRuntime(catalog: catalog)
             directory = AccountDirectory(catalog: catalog, runtime: runtime, folder: data)
             directory.refresh()
             manager = AccountManager(
                 directory: directory, runtime: runtime, copies: copies,
                 opener: AccountOpener(directory: directory, runtime: runtime))
-            apps = InventedDefaultApps()
-            receiver = LinkReceiver(
-                app: catalog.apps[0], catalog: catalog, system: apps, settings: directory.settings)
+            let systems = catalog.apps.map { _ in InventedDefaultApps() }, settings = directory.settings
+            apps = systems[0]
+            links = LinksOverview(directory: directory, receivers: zip(catalog.apps, systems).map {
+                LinkReceiver(app: $0, catalog: catalog, system: $1, settings: settings)
+            })
+            receiver = links.receivers[0]
         }
 
         /// What macOS says about controlling the accounts.
@@ -56,16 +61,20 @@ struct WindowRenderer {
         @MainActor
         func general(_ check: Updates.Check? = nil) -> GeneralSettings {
             GeneralSettings(
-                login: StartAtLogin(item: login), control: ControlAccess(directory: directory, runtime: runtime),
+                login: StartAtLogin(item: login),
+                controls: directory.catalog.apps.map { ControlAccess(app: $0, directory: directory, runtime: runtime) },
                 updates: Updates(currentVersion: "1.1.0", settings: directory.settings, log: { _ in }, check: check))
         }
     }
 
-    private let catalog: AppCatalog = {
-        var app = SupportedApp.claude
-        app.originalPaths = [DemoData.appPath("Claude")]
-        return AppCatalog(apps: [app], home: "/Invented/home")
-    }()
+    private let catalog = AppCatalog(
+        apps: AppCatalog(home: "").apps.map { app in
+            var app = app
+            app.originalPaths = [DemoData.appPath(app.name)]
+            return app
+        }, home: "/Invented/home")
+    /// For somebody who uses only Claude.
+    private var claudeOnly: AppCatalog { AppCatalog(apps: [catalog.apps[0]], home: catalog.home) }
 
     func renderAll() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -75,11 +84,11 @@ struct WindowRenderer {
         let sample = try Sample("window", catalog: catalog)
         await sample.receiver.turnOn()
         let general = sample.general()
-        await general.control.check()
+        await general.checkAll()
         for page in SettingsWindowController.Page.allCases {
             for dark in [false, true] {
                 let settings = SettingsWindowController(
-                    directory: sample.directory, receiver: sample.receiver, manager: sample.manager,
+                    directory: sample.directory, links: sample.links, manager: sample.manager,
                     general: general, isDemo: true)
                 let window = settings.prepareWindow(page: page)
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -94,7 +103,7 @@ struct WindowRenderer {
     private func panels() async throws -> [(String, AnyView)] {
         func panel(_ sample: Sample, _ lastResult: String?, uncorrected: Set<AccountID> = [], isSetupUnfinished: Bool = false, update: String? = nil) -> AnyView {
             AnyView(PanelView(
-                directory: sample.directory, receiver: sample.receiver, uncorrected: uncorrected,
+                directory: sample.directory, receivers: sample.links.shown, uncorrected: uncorrected,
                 lastResult: lastResult, isSetupUnfinished: isSetupUnfinished, availableUpdate: update, isDemo: true, actions: .init()))
         }
         func icon(_ needsUser: Bool, hasUpdate: Bool = false) -> AnyView {
@@ -140,6 +149,7 @@ struct WindowRenderer {
             ("panel-setup", panel(off, nil, isSetupUnfinished: true)),
             ("panel-off", panel(off, "chat, sent to Work")), ("panel-receiving", panel(on, "connector sign-in, sent to Work")),
             ("panel-taken", panel(taken, nil)),
+            ("panel-claude-only", panel(try Sample("claude", catalog: claudeOnly), nil)),
             ("panel-uncorrected", panel(off, nil, uncorrected: [account.id])),
             ("messages-corrections", AnyView(MessagesView(list: corrections) { _ in })),
             ("copy-icons", copyIcons()),
@@ -150,18 +160,21 @@ struct WindowRenderer {
 
     private func choosers() throws -> [(String, AnyView)] {
         let sample = try Sample("chooser", catalog: catalog)
-        let accounts = sample.directory.accounts, ids = accounts.map(\.id)
+        let accounts = sample.directory.accounts
         func question(
             _ link: String?, _ account: Int? = nil, _ reason: PreselectionReason = .usedLast,
             notice: Question.Notice? = nil, canRemember: Bool = false
         ) -> Question {
-            Question(
-                kind: link.map { catalog.apps[0].kind(of: RawLink($0)) }, accounts: ids,
+            let app = link.flatMap { catalog.app(for: RawLink($0)) }
+            let ids = app.map(sample.directory.accounts(of:)).map { $0.map(\.id) } ?? accounts.map(\.id)
+            return Question(
+                kind: link.flatMap { app?.kind(of: RawLink($0)) }, accounts: ids,
                 preselection: account.map { Preselection(account: ids[$0], reason: reason) }, notice: notice,
                 canRemember: canRemember)
         }
         func chooser(_ question: Question, waiting: Int = 0, remembers: Bool = false) -> AnyView {
-            let model = ChooserModel(question: question, accounts: accounts, open: Set(ids.prefix(2))) { _ in }
+            let model = ChooserModel(
+                question: question, accounts: accounts, open: Set(sample.directory.openAccounts.keys), catalog: catalog) { _ in }
             model.waiting = waiting
             model.remembers = remembers
             return AnyView(ChooserView(model: model, directory: sample.directory, isDemo: true))
@@ -174,19 +187,24 @@ struct WindowRenderer {
             ("chooser-chat", chooser(question(chat, 0, canRemember: true), waiting: 1, remembers: true)),
             ("chooser-session", chooser(question("claude://code", 1, canRemember: true))),
             ("chooser-cowork", chooser(question("claude://cowork", 1, notice: .ruleWithoutAccount, canRemember: true))),
+            ("chooser-chatgpt-chat", chooser(question("codex://threads/1", 1, canRemember: true))),
+            ("chooser-chatgpt-connector", chooser(question("codex://connector/oauth_callback", 0, .beforeBrowser))),
             ("chooser-unknown-link", chooser(question("claude://x", 0, notice: .unrecognizedApp))),
             ("chooser-unknown-account", chooser(question(chat, notice: .unknownAccount))),
-            ("chooser-other-app", chooser(question(chat, notice: .otherApp(named: ids[1])))),
+            ("chooser-other-app", chooser(question(chat, notice: .otherApp(named: accounts[3].id)))),
             ("chooser-open-account", chooser(question(nil, notice: .unknownAccount))),
         ]
     }
 
     private func pages() async throws -> [(String, AnyView)] {
-        func links(_ sample: Sample) -> AnyView {
-            AnyView(LinksPage(directory: sample.directory, receiver: sample.receiver))
+        func links(_ sample: Sample, _ app: String? = nil) -> AnyView {
+            AnyView(LinksPage(directory: sample.directory, links: sample.links, picked: app))
         }
         let sample = try Sample("pages", catalog: catalog)
-        var views = [("settings-links-off", links(sample))]
+        var views = [
+            ("settings-links-off", links(sample)), ("settings-links-chatgpt", links(sample, "chatgpt")),
+            ("settings-links-claude-only", links(try Sample("pages-claude", catalog: claudeOnly))),
+        ]
 
         let rules = try Sample("rules", catalog: catalog)
         await rules.receiver.turnOn()
@@ -243,13 +261,13 @@ struct WindowRenderer {
     private func accountPages() async throws -> [(String, AnyView)] {
         func page(
             _ sample: Sample, _ index: Int = 0, newID: String? = nil, removes: Bool = false, created: Bool = false,
-            draft: ((AccountDraft) -> Void)? = nil, problem: AccountManager.CreateProblem? = nil
+            app: Int = 0, draft: ((AccountDraft) -> Void)? = nil, problem: AccountManager.CreateProblem? = nil
         ) -> AnyView {
             let selection = AccountSelection(), accounts = sample.directory.accounts
             selection.id = accounts.indices.contains(index) ? accounts[index].id : nil
             if created { selection.created = selection.id }
             if let draft {
-                let new = AccountDraft(app: catalog.apps[0], directory: sample.directory)
+                let new = AccountDraft(app: catalog.apps[app], directory: sample.directory)
                 draft(new)
                 selection.draft = new
             }
@@ -272,6 +290,9 @@ struct WindowRenderer {
             ("accounts-remove-other-tool", page(sample, 2, removes: true)),
             ("accounts-new-empty", page(sample, draft: { _ in })),
             ("accounts-new", page(sample, draft: { $0[.name] = "Studio" })),
+            ("accounts-new-chatgpt", page(sample, app: 1, draft: { $0[.name] = "Client" })),
+            ("accounts-chatgpt-copy", page(sample, 4)),
+            ("accounts-claude-only", page(try Sample("accounts-claude", catalog: claudeOnly), 1)),
             ("accounts-new-problems", page(sample, draft: {
                 $0[.name] = "Studio"
                 $0[.id] = "work"
@@ -321,7 +342,7 @@ struct WindowRenderer {
         let long = AccountDraft(app: catalog.apps[0], directory: created.directory)
         long[.name] = "A very long name for one account 💼"
         _ = await created.manager.create(long)
-        views.append(("accounts-created", page(created, 3, created: true)))
+        views.append(("accounts-created", page(created, created.directory.accounts.count - 1, created: true)))
         return onBackground(views)
     }
 
@@ -329,10 +350,10 @@ struct WindowRenderer {
         func page(_ settings: GeneralSettings) -> AnyView { AnyView(GeneralPage(settings: settings, isDemo: true)) }
         let sample = try Sample("general", catalog: catalog)
         let off = sample.general()
-        await off.control.check()
+        await off.checkAll()
         sample.login.status = .on
         let on = sample.general { state, _ in .init(outcome: .upToDate, state: state) }
-        await on.control.check()
+        await on.checkAll()
         await on.updates.check()
         let newer = try Sample("general-newer", catalog: catalog)
         newer.login.status = .on
@@ -341,10 +362,10 @@ struct WindowRenderer {
              "notes": "### Added\\n\\n- **Invented accounts** can be sorted.\\n\\n### Fixed\\n\\n- The `demo` keeps its window."}
             """
         let found = newer.general { state, _ in .init(outcome: .upToDate, state: state, manifest: manifest) }
-        await found.control.check()
+        await found.checkAll()
         await found.updates.check()
         let offline = sample.general { state, _ in .init(outcome: .failed(.noAnswer), state: state) }
-        await offline.control.check()
+        await offline.checkAll()
         await offline.updates.check()
 
         let empty = try Sample("general-empty", catalog: catalog, empty: true)
@@ -354,10 +375,10 @@ struct WindowRenderer {
         let denied = try Sample("general-denied", catalog: catalog)
         denied.permission = .denied
         let refused = denied.general()
-        await refused.control.check()
+        await refused.checkAll()
         denied.permission = .notAsked
         let notAsked = denied.general()
-        await notAsked.control.check()
+        await notAsked.checkAll()
         return onBackground([
             ("general-off", page(off)), ("general-newest", page(on)), ("general-newer-version", page(found)),
             ("general-check-failed", page(offline)), ("general-needs-approval", page(approval)),
@@ -370,9 +391,9 @@ struct WindowRenderer {
         func step(_ step: SetupModel.Step, _ sample: Sample, _ permission: ControlPermission = .notAsked) async -> AnyView {
             let general = sample.general()
             sample.permission = permission
-            await general.control.check()
+            await general.checkAll()
             return AnyView(SetupView(
-                model: SetupModel(step: step) {}, directory: sample.directory, receiver: sample.receiver,
+                model: SetupModel(step: step) {}, directory: sample.directory, links: sample.links,
                 general: general, isDemo: true))
         }
         var views: [(String, AnyView)] = []

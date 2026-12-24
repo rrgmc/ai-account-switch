@@ -43,11 +43,17 @@ targets:
         UPDATE_MANIFEST_URL: ""
         PRODUCT_MODULE_NAME: AIAccountSwitch
         PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.ai-account-switch
-      # macOS registers every build, so a Debug build must not declare the real scheme. To build
-      # Release without becoming a candidate for the real links, pass the test scheme to xcodebuild.
+        CLAUDE_LINK_SCHEME: $(CLAUDE_LINK_SCHEME_$(LINK_SCHEMES))
+        CLAUDE_LINK_SCHEME_real: claude
+        CLAUDE_LINK_SCHEME_test: ai-account-switch-test
+        CHATGPT_LINK_SCHEME: $(CHATGPT_LINK_SCHEME_$(LINK_SCHEMES))
+        CHATGPT_LINK_SCHEME_real: codex
+        CHATGPT_LINK_SCHEME_test: ai-account-switch-test-chatgpt
+      # macOS registers every build, so a Debug build must not declare the real schemes. To build
+      # Release without becoming a candidate for the real links, pass LINK_SCHEMES=test to xcodebuild.
       configs:
-        Debug: { CLAUDE_LINK_SCHEME: ai-account-switch-test }
-        Release: { CLAUDE_LINK_SCHEME: claude }
+        Debug: { LINK_SCHEMES: test }
+        Release: { LINK_SCHEMES: real }
     info:
       path: Generated/Info.plist
       properties:
@@ -66,6 +72,9 @@ targets:
           - CFBundleURLName: com.rrgmc.ai-account-switch.claude-link
             CFBundleTypeRole: Viewer
             CFBundleURLSchemes: [$(CLAUDE_LINK_SCHEME)]
+          - CFBundleURLName: com.rrgmc.ai-account-switch.chatgpt-link
+            CFBundleTypeRole: Viewer
+            CFBundleURLSchemes: [$(CHATGPT_LINK_SCHEME)]
     entitlements:
       path: Generated/AIAccountSwitch.entitlements
       properties:
@@ -90,6 +99,24 @@ targets:
           - CFBundleURLName: com.rrgmc.ai-account-switch.test-link
             CFBundleTypeRole: Editor
             CFBundleURLSchemes: [ai-account-switch-test]
+  # The same for ChatGPT. It reads its data folder from the environment.
+  ChatGPTLinkTarget:
+    type: application
+    platform: macOS
+    sources: [LinkTarget]
+    settings:
+      base:
+        PRODUCT_NAME: ChatGPT Link Target
+        PRODUCT_MODULE_NAME: ChatGPTLinkTarget
+        PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.ai-account-switch.link-target.chatgpt
+    info:
+      path: Generated/ChatGPTLinkTarget-Info.plist
+      properties:
+        CFBundleDisplayName: ChatGPT Link Target
+        CFBundleURLTypes:
+          - CFBundleURLName: com.rrgmc.ai-account-switch.chatgpt-test-link
+            CFBundleTypeRole: Editor
+            CFBundleURLSchemes: [ai-account-switch-test-chatgpt]
 schemes:
   AIAccountSwitch:
     build:
@@ -103,3 +130,4 @@ schemes:
     build:
       targets:
         LinkTarget: all
+        ChatGPTLinkTarget: all

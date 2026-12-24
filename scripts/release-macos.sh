@@ -5,7 +5,7 @@
 #   bash scripts/release-macos.sh <version>          the real release
 #   bash scripts/release-macos.sh <version> --test   signed ad hoc, not notarized
 #
-# A test build declares the test scheme in place of `claude`, so macOS never sends it real links.
+# A test build declares test schemes in place of `claude` and `codex`, so macOS never sends it real links.
 # It never looks for a newer version.
 #
 # The disk image goes to build/release/. These environment variables change the defaults:
@@ -53,12 +53,16 @@ notary() {
 
 # Check the identity and the notary credentials before the build, not after it.
 if $test_build; then
-  scheme=ai-account-switch-test
+  schemes=test
+  claude_scheme=ai-account-switch-test
+  chatgpt_scheme=ai-account-switch-test-chatgpt
   identity=-
   sign_options=(--force --sign -)
   manifest_url=
 else
-  scheme=claude
+  schemes=real
+  claude_scheme=claude
+  chatgpt_scheme=codex
   # GitHub sends this address to the latest release, which is never a prerelease.
   manifest_url=$repository/releases/latest/download/update.json
   identity=${SIGN_IDENTITY:-$(security find-identity -v -p codesigning \
@@ -77,9 +81,9 @@ xcodebuild -project App/AIAccountSwitch.xcodeproj -scheme AIAccountSwitch -confi
   -destination 'generic/platform=macOS' -derivedDataPath "$out/derived" -quiet \
   ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
   MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build_number" \
-  CLAUDE_LINK_SCHEME="$scheme" UPDATE_MANIFEST_URL="$manifest_url" build
+  LINK_SCHEMES="$schemes" UPDATE_MANIFEST_URL="$manifest_url" build
 
-# The build is a candidate for the scheme's links as soon as macOS registers it. Take it out again.
+# The build is a candidate for the schemes' links as soon as macOS registers it. Take it out again.
 unregister() {
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
     -u "$app" > /dev/null 2>&1 || true
@@ -88,7 +92,8 @@ trap unregister EXIT
 
 plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Contents/Info.plist"; }
 [ "$(plist CFBundleShortVersionString)" = "$version" ] || fail "the app has the wrong version"
-[ "$(plist CFBundleURLTypes:1:CFBundleURLSchemes:0)" = "$scheme" ] || fail "the app has the wrong link scheme"
+[ "$(plist CFBundleURLTypes:1:CFBundleURLSchemes:0)" = "$claude_scheme" ] || fail "the app has the wrong Claude link scheme"
+[ "$(plist CFBundleURLTypes:2:CFBundleURLSchemes:0)" = "$chatgpt_scheme" ] || fail "the app has the wrong ChatGPT link scheme"
 [ "$(plist UpdateManifestURL)" = "$manifest_url" ] || fail "the app has the wrong address of update.json"
 
 codesign "${sign_options[@]}" --entitlements App/Generated/AIAccountSwitch.entitlements "$app"

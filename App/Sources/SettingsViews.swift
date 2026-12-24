@@ -36,23 +36,64 @@ extension LinkReceiver {
     }
 }
 
+/// The receivers of the links of all apps.
+@MainActor
+struct LinksOverview {
+    let directory: AccountDirectory
+    let receivers: [LinkReceiver]
+
+    /// Those of the apps that have accounts or whose links we receive, or the first one when there is
+    /// none. Somebody who uses one app sees nothing of the others.
+    var shown: [LinkReceiver] {
+        let used = Set(directory.usedApps.map(\.id))
+        let shown = receivers.filter { used.contains($0.app.id) || $0.isOn || $0.isHolding }
+        return shown.isEmpty ? Array(receivers.prefix(1)) : shown
+    }
+
+    var needsUser: Bool { receivers.contains(where: \.needsUser) }
+
+    func check() { for receiver in receivers { receiver.check() } }
+}
+
 /// Who receives the links, and which account opens each kind.
 struct LinksPage: View {
     let directory: AccountDirectory
-    let receiver: LinkReceiver
+    let links: LinksOverview
+    /// Nil until the user picks an app.
+    @State private var picked: String?
+
+    init(directory: AccountDirectory, links: LinksOverview, picked: String? = nil) {
+        self.directory = directory
+        self.links = links
+        _picked = State(initialValue: picked)
+    }
+
+    /// First the one that needs the user.
+    private var receiver: LinkReceiver {
+        let shown = links.shown
+        return shown.first { $0.app.id == picked } ?? shown.first(where: \.needsUser) ?? shown[0]
+    }
 
     private var app: SupportedApp { receiver.app }
-    private var accounts: [Account] { directory.accounts.filter { $0.app == app.id } }
+    private var accounts: [Account] { directory.accounts(of: app) }
 
     var body: some View {
         Form {
+            if links.shown.count > 1 {
+                Section {
+                    Picker("App", selection: Binding(get: { app.id }, set: { picked = $0 })) {
+                        ForEach(links.shown, id: \.app.id) { Text($0.app.name).tag($0.app.id) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
             Section { LinksSetting(receiver: receiver) }
             Section {
-                ForEach([LinkGroup.chats, .sessions, .cowork], id: \.self) { group in
-                    Picker(group.name, selection: rule(for: group)) { choices(for: group) }
+                ForEach(app.changeableGroups, id: \.self) { group in
+                    Picker(app.name(of: group).title, selection: rule(for: group)) { choices(for: group) }
                 }
                 ForEach([LinkGroup.signIn, .unknown], id: \.self) { group in
-                    LabeledContent(group.name) { Label("Always asks", systemImage: "lock") }
+                    LabeledContent(app.name(of: group).title) { Label("Always asks", systemImage: "lock") }
                 }
             } header: {
                 Text("Which account opens a link")
@@ -79,7 +120,7 @@ struct LinksPage: View {
     @ViewBuilder
     private func choices(for group: LinkGroup) -> some View {
         if group == .sessions {
-            Text("The account that has the session").tag(LinkRule.automatic)
+            Text("The account that has the \(app.sessionNoun)").tag(LinkRule.automatic)
             Text("Ask").tag(LinkRule.ask)
         } else {
             Text("Ask").tag(LinkRule.automatic)

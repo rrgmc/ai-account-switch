@@ -35,6 +35,22 @@ public struct AccountID: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
+    /// Prefers `work-chatgpt` to `work-2` when an account of another app has the ID `work`.
+    /// With `reservesDefault`, the ID "default" counts as taken by the app that can have it.
+    init(name: String, app: SupportedApp, accounts: [Account], reservesDefault: Bool) {
+        let plain = AccountID(name: name, taken: [])
+        let taken = Set(accounts.map(\.id)).union(reservesDefault ? [.default] : [])
+        let owner = accounts.first { $0.id == plain }?.app
+            ?? (reservesDefault && plain == .default ? SupportedApp.claude.id : app.id)
+        guard owner != app.id,
+              let withApp = AccountID("\(plain)-\(app.id)"), !taken.contains(withApp)
+        else {
+            self.init(name: name, taken: taken)
+            return
+        }
+        self = withApp
+    }
+
     public var description: String { text }
 
     private static func slug(_ name: String) -> String {
