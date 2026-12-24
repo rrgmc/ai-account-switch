@@ -1,1 +1,0 @@
-- The settings window no longer flashes in front of other apps when a link opens.

@@ -1,1 +1,0 @@
-- The app icon and the menu bar icon have new symbols: a burst of dots and three linked rings.

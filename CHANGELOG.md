@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-24
+
+### Changed
+
+- The app icon and the menu bar icon have new symbols: a burst of dots and three linked rings.
+
+### Fixed
+
+- The settings window no longer flashes in front of other apps when a link opens.
+
 ## [1.0.0] - 2026-12-24
 
 ### Added
