@@ -109,7 +109,13 @@ With a Claude Code session open, we connected a connector of the claude.ai accou
 
 The tool servers of Claude Code plugins sign in differently. They return to an address on `localhost`, so no `claude://` link arrives and nothing needs routing. (Tested)
 
-Claude also accepts connector callbacks at `claude://claude.ai/mcp-auth-callback/…`. (Code) We haven't seen one arrive.
+This fits what others report:
+
+- The connector's service returns to [`https://claude.ai/api/mcp/auth_callback`](https://claude.com/docs/connectors/building/authentication) in the browser, and not to the app. (Reported)
+- When Claude opens the browser, it passes the `claude://` link to return to. From Claude's settings, that was [`claude://claude.ai/settings/connectors`](https://github.com/anthropics/claude-ai-mcp/issues/38). (Reported) Our table doesn't list this link, so it counts as unknown and asks.
+- The browser must be signed in to the same Claude account as the app. Otherwise Claude shows an "Account mismatch" page with a button to switch accounts. Before February 2026, it could [connect the browser's account without a warning](https://github.com/anthropics/claude-code/issues/40915). (Reported) Our app can't see or change the browser's account.
+
+Claude can also finish a connector sign-in in the app, unless an administrator turns this off with [`disableConnectorSignInInApp`](https://support.claude.com/en/articles/12622667-enterprise-configuration). (Reported) The code for that setting looks for `step=finish` in links to `claude://claude.ai/mcp-auth-callback/…`. (Code) We haven't seen such a link arrive. It can carry the sign-in itself, so we always ask.
 
 - For callbacks under `/mcp-auth-callback/sdk`, Claude compares the link's `state` value with the sign-in it is waiting for. With no match, it doesn't use the link for that sign-in. A link sent to the wrong account should therefore fail to connect.
 - Claude passes other connector callbacks to its web page. We don't know what happens there when the account is wrong.
