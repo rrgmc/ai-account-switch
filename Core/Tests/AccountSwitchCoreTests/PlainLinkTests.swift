@@ -70,7 +70,7 @@ struct PlainLinkTests {
         #expect(coordinator.lastResult == "chat, sent to Home")
         #expect(directory.settings.value.rules == LinkRules())
         // The account that got the link is now the one used last.
-        #expect(directory.lastUsed == home)
+        #expect(directory.lastUsed["claude"] == home)
     }
 
     @Test func rememberedAnswerAppliesToTheLinksThatWait() async throws {
@@ -327,7 +327,7 @@ struct AccountEditingTests {
         let office = try #require(AccountID("office"))
         #expect(directory.account(work) == nil && directory.account(office)?.name == "Work")
         #expect(directory.openAccounts[office]?.pid == 501 && directory.front == office)
-        #expect(directory.lastUsed == office && directory.accountBeforeBrowser == office)
+        #expect(directory.lastUsed["claude"] == office && directory.accountBeforeBrowser(app: "claude") == office)
         #expect(directory.color(of: office) == color)
         directory.refresh()
         #expect(directory.accounts.count == 2)

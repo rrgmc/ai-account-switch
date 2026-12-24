@@ -3,47 +3,65 @@ import Foundation
 
 /// The invented accounts.
 enum DemoData {
-    static let standInBundleID = "com.rrgmc.ai-account-switch.link-target"
-    /// Stands in for `claude`. A Debug build declares it.
-    static let linkScheme = "ai-account-switch-test"
+    static func standInBundleID(of app: SupportedApp) -> String {
+        "com.rrgmc.ai-account-switch.link-target" + (app.id == SupportedApp.claude.id ? "" : ".\(app.id)")
+    }
+
+    /// The supported apps with schemes and places of their own. A Debug build declares these schemes.
+    static let apps: [SupportedApp] = AppCatalog(home: "").apps.map { app in
+        var app = app
+        app.scheme = "ai-account-switch-test" + (app.id == SupportedApp.claude.id ? "" : "-\(app.id)")
+        app.originalPaths = [appPath(app.name)]
+        return app
+    }
 
     static func appPath(_ name: String) -> String { "/Invented/\(name).app" }
 
-    /// "Work" has a copy of ours, and "Client" is opened from another tool's copy.
-    static let workCopy = InventedCopies.folder + "/Claude Work.app"
+    /// "Work" has a copy of ours for each app, and "Client" is opened from another tool's copy.
+    private static func hasCopy(_ account: Account) -> Bool { account.name == "Work" }
+    static let copies = Set(apps.map { InventedCopies.path(for: "Work", app: $0) })
 
-    static func appPath(of account: Account) -> String {
-        switch account.id.text {
-        case "personal": appPath("Claude")
-        case "work": workCopy
-        default: appPath("Other Tool/Claude \(account.name)")
-        }
+    static func appPath(of account: Account, _ catalog: AppCatalog) -> String {
+        guard let app = catalog.app(id: account.app) else { return "" }
+        if hasCopy(account) { return InventedCopies.path(for: account.name, app: app) }
+        return FolderKey(account.appFolder) == FolderKey(catalog.defaultAppFolder(of: app))
+            ? appPath(app.name) : appPath("Other Tool/\(app.name) \(account.name)")
     }
 
     static func accounts(_ catalog: AppCatalog) -> [Account] {
-        let claude = catalog.apps[0]
-        func account(_ id: String, _ name: String) -> Account {
-            Account(
-                id: AccountID(id)!, name: name, app: claude.id,
-                appFolder: "\(catalog.home)/Library/Application Support/Claude-\(name)",
-                codeFolder: "\(catalog.home)/.claude-\(id)")
+        catalog.apps.flatMap { app in
+            // "Work" of ChatGPT is `work-chatgpt`.
+            let suffix = app.id == SupportedApp.claude.id ? "" : "-\(app.id)"
+            func account(_ id: String, _ name: String) -> Account {
+                Account(
+                    id: AccountID(id + suffix)!, name: name, app: app.id,
+                    appFolder: "\(catalog.defaultAppFolder(of: app))-\(name)",
+                    codeFolder: "\(catalog.defaultCodeFolder(of: app))-\(id)")
+            }
+            let personal = Account(
+                id: AccountID("personal" + suffix)!, name: "Personal", app: app.id,
+                appFolder: catalog.defaultAppFolder(of: app), codeFolder: catalog.defaultCodeFolder(of: app))
+            let others = [account("work", "Work"), account("client", "Client")]
+            return [personal] + (app.id == SupportedApp.claude.id ? others : [others[0]])
         }
-        let personal = Account(
-            id: AccountID("personal")!, name: "Personal", app: claude.id,
-            appFolder: catalog.defaultAppFolder(of: claude), codeFolder: catalog.defaultCodeFolder(of: claude))
-        return [personal, account("work", "Work"), account("client", "Client")]
     }
 
-    static func write(to folder: URL, catalog: AppCatalog, target: URL?) throws {
+    static func write(to folder: URL, catalog: AppCatalog, isInvented: Bool = true) throws {
         let accounts = accounts(catalog)
         // The accounts start anew, and the other settings stay, so that a restart can be tested.
         var settings = (try? SettingsFile(folder: folder).read()) ?? PrivateSettings()
         settings.appPaths = [:]
-        for account in accounts { settings.appPaths[account.id.text] = target?.path ?? appPath(of: account) }
-        if target == nil {
-            let work = AccountID("work")!
-            let icon = CopyIcon(color: settings.colors[work.text] ?? AccountColor(for: work), name: "Work")
-            settings.copies = [work.text: OwnCopy(path: workCopy, icon: icon)]
+        for account in accounts {
+            settings.appPaths[account.id.text] = isInvented
+                ? appPath(of: account, catalog) : catalog.app(id: account.app)?.originalPaths.first
+        }
+        if isInvented {
+            settings.copies = [:]
+            for account in accounts where hasCopy(account) {
+                let icon = CopyIcon(
+                    color: settings.colors[account.id.text] ?? AccountColor(for: account.id), name: account.name)
+                settings.copies[account.id.text] = OwnCopy(path: appPath(of: account, catalog), icon: icon)
+            }
         }
         try SettingsFile(folder: folder).write(settings)
         try AccountsFile(folder: folder).write(accounts)
@@ -59,14 +77,15 @@ final class InventedRuntime: AccountRuntime {
     var permission = ControlPermission.granted
     private var running: [ObservedProcess] = []
     private let catalog: AppCatalog
+    private static let open: Set<String> = ["personal", "work", "personal-chatgpt"]
     // Real process IDs are positive.
     private var nextPID: Int32 = -1
 
     init(catalog: AppCatalog) {
         self.catalog = catalog
-        for account in DemoData.accounts(catalog).prefix(2) {
-            let settings = LaunchSettings(account: account, app: catalog.apps[0], catalog: catalog)
-            start(DemoData.appPath(of: account), settings)
+        for account in DemoData.accounts(catalog).reversed() where Self.open.contains(account.id.text) {
+            guard let app = catalog.app(id: account.app) else { continue }
+            start(DemoData.appPath(of: account, catalog), app, LaunchSettings(account: account, app: app, catalog: catalog))
         }
     }
 
@@ -74,7 +93,7 @@ final class InventedRuntime: AccountRuntime {
 
     func open(_ appPath: String, app: SupportedApp, settings: LaunchSettings) async throws(DeliveryFailure) {
         try? await Task.sleep(for: .seconds(1))
-        start(appPath, settings)
+        start(appPath, app, settings)
         onChange?()
     }
 
@@ -100,12 +119,12 @@ final class InventedRuntime: AccountRuntime {
         return true
     }
 
-    private func start(_ appPath: String, _ settings: LaunchSettings) {
+    private func start(_ appPath: String, _ app: SupportedApp, _ settings: LaunchSettings) {
         let details = ProcessDetails(
-            identity: ProcessIdentity(pid: nextPID, started: 0), executable: "\(appPath)/Contents/MacOS/Claude",
+            identity: ProcessIdentity(pid: nextPID, started: 0), executable: "\(appPath)/Contents/MacOS/\(app.name)",
             arguments: settings.arguments,
             environment: settings.environment.merging(["HOME": catalog.home]) { value, _ in value })
-        running.append(ObservedProcess(app: catalog.apps[0].id, pid: nextPID, appPath: appPath, details: details))
+        running.append(ObservedProcess(app: app.id, pid: nextPID, appPath: appPath, details: details))
         frontProcess = nextPID
         nextPID -= 1
     }
@@ -117,6 +136,10 @@ final class InventedDefaultApps: DefaultAppSystem {
     var onAppStart: ((String) -> Void)?
     var onActivity: (() -> Void)?
     let ownApp = LinkApp(bundleID: "com.example.own", path: "/Invented/AI Account Switch.app")
+    static func all(_ catalog: AppCatalog) -> [String: any DefaultAppSystem] {
+        Dictionary(uniqueKeysWithValues: catalog.apps.map { ($0.id, InventedDefaultApps()) })
+    }
+
     static let otherTool = LinkApp(bundleID: "com.example.tool", path: "/Invented/Other Tool.app")
     var current: LinkApp? = otherTool
     var refuses = false
@@ -138,14 +161,15 @@ final class InventedCopies: CopyStore {
     var refusesIcon = false
     var isOriginalNewer = false
     var copyTime: Duration = .seconds(1)
-    var paths: Set<String> = [DemoData.workCopy]
-    private var icons: Set<String> = [DemoData.workCopy]
+    var paths = DemoData.copies
+    private var icons = DemoData.copies
 
     func isOurs(_ path: String) -> Bool { path.hasPrefix(Self.folder + "/") }
     func exists(_ path: String) -> Bool { paths.contains(path) }
     func hasIcon(_ path: String) -> Bool { icons.contains(path) }
     func isOriginalNewer(than path: String, app: SupportedApp) -> Bool { isOriginalNewer }
-    func freePath(for name: String, app: SupportedApp) -> String { "\(Self.folder)/\(app.name) \(name).app" }
+    func freePath(for name: String, app: SupportedApp) -> String { Self.path(for: name, app: app) }
+    nonisolated static func path(for name: String, app: SupportedApp) -> String { "\(folder)/\(app.name) \(name).app" }
 
     func prepare(_ app: SupportedApp, icon: CopyIcon) async throws(CopyProblem) -> PreparedCopy {
         try? await Task.sleep(for: copyTime)

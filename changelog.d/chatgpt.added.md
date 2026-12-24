@@ -1,0 +1,1 @@
+- ChatGPT accounts: each one gets its own copy of ChatGPT with its own Dock icon, and `codex://` links reach the right account. Turn on "Receive ChatGPT links" in the Links settings. This isn't tested with real ChatGPT accounts yet.

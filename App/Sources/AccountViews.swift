@@ -28,7 +28,8 @@ struct AccountsPage: View {
     private static let height: CGFloat = 540
 
     private var selected: Account? {
-        directory.accounts.first { $0.id == selection.id } ?? directory.accounts.first
+        directory.accounts.first { $0.id == selection.id }
+            ?? directory.usedApps.first.flatMap { directory.accounts(of: $0).first }
     }
 
     var body: some View {
@@ -55,7 +56,7 @@ struct AccountsPage: View {
             // The fields keep what is typed, so another account needs new ones.
             .id(selected.appFolder)
         } else {
-            Text("Open Claude, and its account appears here. You can also add an account.")
+            Text("Open \(directory.catalog.appNames), and its account appears here. You can also add an account.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(40)
@@ -63,25 +64,51 @@ struct AccountsPage: View {
         }
     }
 
+    /// The apps that can have a new account: those on this Mac, and those with accounts.
+    private var newAccountApps: [SupportedApp] {
+        let used = Set(directory.usedApps.map(\.id))
+        let apps = directory.catalog.apps.filter { app in
+            used.contains(app.id)
+                || directory.catalog.originalPaths(of: app).contains(where: FileManager.default.fileExists(atPath:))
+        }
+        return apps.isEmpty ? Array(directory.catalog.apps.prefix(1)) : apps
+    }
+
+    @ViewBuilder
+    private var addButton: some View {
+        if newAccountApps.count == 1 {
+            Button("Add account…", systemImage: "plus") { add(newAccountApps[0]) }
+        } else {
+            Menu("Add account", systemImage: "plus") {
+                ForEach(newAccountApps, id: \.id) { app in Button("\(app.name)…") { add(app) } }
+            }
+            .fixedSize()
+        }
+    }
+
+    private func add(_ app: SupportedApp) {
+        selection.created = nil
+        selection.draft = AccountDraft(app: app, directory: directory)
+    }
+
     private var list: some View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(directory.accounts) { account in
-                        AccountRow(
-                            name: account.name, icon: AccountIcon(account, in: directory, isDemo: isDemo),
-                            isDefault: directory.isDefaultForLinks(account),
-                            isSelected: selection.draft == nil && account.id == selected?.id
-                        ) { selection.select(account.id) }
+                    ForEach(directory.usedApps, id: \.id) { app in
+                        if directory.usedApps.count > 1 { AppHeading(app: app).padding(.leading, 6) }
+                        ForEach(directory.accounts(of: app)) { account in
+                            AccountRow(
+                                name: account.name, icon: AccountIcon(account, in: directory, isDemo: isDemo),
+                                isDefault: directory.isDefaultForLinks(account),
+                                isSelected: selection.draft == nil && account.id == selected?.id
+                            ) { selection.select(account.id) }
+                        }
                     }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            Button("Add account…", systemImage: "plus") {
-                selection.created = nil
-                selection.draft = AccountDraft(app: directory.catalog.apps[0], directory: directory)
-            }
-            .disabled(selection.draft != nil)
+            addButton.disabled(selection.draft != nil)
         }
         .padding(10)
         .frame(width: 180, alignment: .leading)
@@ -200,7 +227,7 @@ private struct NewAccountForm: View {
 
     var body: some View {
         Form {
-            Section("New account") {
+            Section("New \(draft.app.name) account") {
                 field("Name", .name).focused($isNameFocused)
                 LabeledContent("Color") { ColorPicker(selected: draft.color) { draft.color = $0 } }
                 field("ID", .id)
@@ -210,7 +237,7 @@ private struct NewAccountForm: View {
                 folder("App folder", .appFolder)
                 folder("Code folder", .codeFolder)
             } footer: {
-                Explanation("The app folder keeps the sign-in and the connectors. The code folder keeps the Claude Code sessions.")
+                Explanation(draft.app.folderContents)
             }
             .disabled(manager.isCreating)
             Section {
@@ -305,7 +332,7 @@ private struct NewAccountForm: View {
         case .idInvalid: AccountDetails.idRule
         case .idTaken: "Another account has this ID."
         case .idReserved: "“default” always means the default account. Choose another ID."
-        case .notAPath: "Write a full path, such as ~/Library/Application Support/Claude-Work."
+        case .notAPath: "Write a full path, such as \(draft.app.defaultAppFolder)-Work."
         case .notAFolder: "This is a file."
         case .usedBy(let name): "“\(name)” uses this folder. Each account needs its own."
         case .usedByOriginal(let app): "The original \(app) uses this folder."
@@ -433,9 +460,25 @@ private struct AccountDetails: View {
             if let blocking {
                 Text("\(blocking.name) has the ID “default”. Change that ID first.")
             } else {
-                Text("Account links with “default” go to the default account.")
+                Text(defaultExplanation)
             }
         }
+    }
+
+    private var defaultExplanation: String {
+        let apps = directory.usedApps
+        guard apps.count > 1, let app = directory.catalog.app(id: account.app) else {
+            return "Account links with “default” go to the default account."
+        }
+        let alone = app.id == apps[0].id ? ", and “default” without a link," : ""
+        return "\(app.name) links for “default”\(alone) go to the default \(app.name) account."
+    }
+
+    private var reservedExplanation: String {
+        guard let app = directory.catalog.app(id: account.app), !directory.catalog.canHaveIDDefault(app) else {
+            return "“default” always means the default account. Make this account the default first, or choose another ID."
+        }
+        return "“default” always means the default account. A \(app.name) account can't have this ID."
     }
 
     // MARK: Dock icon
@@ -568,7 +611,7 @@ private struct AccountDetails: View {
                 case .taken:
                     Text("Another account has this ID.")
                 case .reserved:
-                    Text("“default” always means the default account. Make this account the default first, or choose another ID.")
+                    Text(reservedExplanation)
                 case nil where account.id == .default:
                     Text("Account links with “default” will still go to this account.")
                 case nil:

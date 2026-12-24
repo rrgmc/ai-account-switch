@@ -398,7 +398,7 @@ struct ChooserTests {
             question: Question(
                 kind: SupportedApp.claude.unknownKind, accounts: accounts.map(\.id),
                 preselection: preselected.map { Preselection(account: AccountID($0)!, reason: .namedByLink) }),
-            accounts: accounts, open: Set(open.compactMap { AccountID($0) })
+            accounts: accounts, open: Set(open.compactMap { AccountID($0) }), catalog: catalog
         ) { answers.list.append($0) }
         model.shown(at: start)
         return model

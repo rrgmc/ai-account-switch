@@ -7,7 +7,7 @@ final class StatusItemController: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let directory: AccountDirectory
     private let coordinator: LinkCoordinator
-    private let receiver: LinkReceiver
+    private let links: LinksOverview
     private let corrector: StartCorrector
     private let settings: SettingsWindowController
     private let setup: SetupWindowController
@@ -28,13 +28,13 @@ final class StatusItemController: NSObject {
     }
 
     init(
-        directory: AccountDirectory, coordinator: LinkCoordinator, receiver: LinkReceiver,
+        directory: AccountDirectory, coordinator: LinkCoordinator, links: LinksOverview,
         corrector: StartCorrector, settings: SettingsWindowController, setup: SetupWindowController,
         updates: Updates, isDemo: Bool
     ) {
         self.directory = directory
         self.coordinator = coordinator
-        self.receiver = receiver
+        self.links = links
         self.corrector = corrector
         self.settings = settings
         self.setup = setup
@@ -50,7 +50,7 @@ final class StatusItemController: NSObject {
     private func updateIcon() {
         withObservationTracking {
             item.button?.image = Self.icon(
-                needsUser: receiver.needsUser || directory.problem != nil || !corrector.uncorrected.isEmpty,
+                needsUser: links.needsUser || directory.problem != nil || !corrector.uncorrected.isEmpty,
                 hasUpdate: updates.announced != nil)
         } onChange: { [weak self] in
             Task { @MainActor in self?.updateIcon() }
@@ -63,9 +63,9 @@ final class StatusItemController: NSObject {
 
     private func open() {
         directory.refresh()
-        receiver.check()
+        links.check()
         let view = PanelView(
-            directory: directory, receiver: receiver, uncorrected: corrector.uncorrected, lastResult: coordinator.lastResult,
+            directory: directory, receivers: links.shown, uncorrected: corrector.uncorrected, lastResult: coordinator.lastResult,
             isSetupUnfinished: setup.isUnfinished, availableUpdate: updates.announced?.version, isDemo: isDemo, actions: PanelView.Actions(
                 show: { [weak self] id in
                     self?.close()

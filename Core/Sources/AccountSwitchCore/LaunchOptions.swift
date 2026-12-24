@@ -5,8 +5,8 @@ public struct LaunchOptions: Equatable, Sendable {
     public struct Demo: Equatable, Sendable {
         /// Holds the demo's own `accounts.json` and home folder.
         public var folder: URL
-        /// An app to use in place of Claude, to test delivery between real processes.
-        public var target: URL?
+        /// The apps to use in place of the real ones, to test delivery between real processes.
+        public var targets: [URL] = []
         /// Write a PNG of each window to this folder, and quit.
         public var renderFolder: URL?
         /// Type the number of this account in each chooser.
@@ -51,7 +51,7 @@ public struct LaunchOptions: Equatable, Sendable {
             return arguments[index + 1]
         }
         let folder = try value(of: "--demo-folder")
-        let target = try value(of: "--demo-target")
+        let targets = try ["--demo-target", "--demo-chatgpt-target"].compactMap(value(of:))
         let render = try value(of: "--demo-render")
         let choice = try value(of: "--demo-choose")
         let page = try value(of: "--demo-settings")
@@ -59,7 +59,7 @@ public struct LaunchOptions: Equatable, Sendable {
         let flags = ["--demo-default-app", "--demo-copies", "--demo-setup"].filter(arguments.contains)
 
         guard arguments.contains("--demo") || (demoByDefault && !arguments.contains("--live")) else {
-            guard folder == nil, target == nil, render == nil, choice == nil, page == nil, updates == nil, flags.isEmpty else {
+            guard folder == nil, targets.isEmpty, render == nil, choice == nil, page == nil, updates == nil, flags.isEmpty else {
                 throw Problem.demoOptionWithoutDemo
             }
             return
@@ -67,7 +67,7 @@ public struct LaunchOptions: Equatable, Sendable {
         let demo = Demo(
             folder: folder.map { URL(fileURLWithPath: $0, isDirectory: true) }
                 ?? temporaryFolder.appendingPathComponent("AI Account Switch Demo", isDirectory: true),
-            target: target.map { URL(fileURLWithPath: $0) },
+            targets: targets.map { URL(fileURLWithPath: $0) },
             renderFolder: render.map { URL(fileURLWithPath: $0, isDirectory: true) },
             choice: choice.flatMap(AccountID.init), usesRealDefaultApp: flags.contains("--demo-default-app"),
             settingsPage: try page.map { name in

@@ -282,7 +282,7 @@ struct GeneralSettingsTests {
 struct ControlAccessTests {
     @Test func macOSAsksOnlyAfterAClick() async throws {
         let all = try ManagedAccounts()
-        let access = ControlAccess(directory: all.directory, runtime: all.runtime)
+        let access = ControlAccess(app: .claude, directory: all.directory, runtime: all.runtime)
         await access.check()
         #expect(access.status == .noOpenAccount)
         all.runtime.permissionNow = .notAsked

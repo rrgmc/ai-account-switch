@@ -21,7 +21,7 @@ struct AccountRegisterTests {
 
     @Test func originalAccountDoesNotTakeTheIDFromAnotherDefault() {
         var register = AccountRegister()
-        let id = register.record(found("/s/Claude", isDefault: true), app: .claude, hasDefault: true)
+        let id = register.record(found("/s/Claude", isDefault: true), app: .claude, canHaveIDDefault: false)
         #expect(id?.text == "default-2")
     }
 
@@ -130,7 +130,7 @@ struct LaunchOptionsTests {
         let flags = try options("--demo", "--demo-copies", "--demo-setup").demo
         #expect(flags?.makesCopies == true && flags?.showsSetup == true && flags?.usesRealDefaultApp == false)
         let demo = try options("--demo", "--demo-target", "/x/T.app", "--demo-choose", "work").demo
-        #expect(demo?.target?.path == "/x/T.app" && demo?.choice == AccountID("work"))
+        #expect(demo?.targets.map(\.path) == ["/x/T.app"] && demo?.choice == AccountID("work"))
     }
 
     @Test(arguments: ["", "/inside", "/..", "/../ai account switch"])

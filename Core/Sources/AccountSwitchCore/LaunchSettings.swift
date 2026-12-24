@@ -6,7 +6,9 @@ public struct LaunchSettings: Equatable, Sendable {
     /// A default folder isn't passed. Claude Code keeps some of its files in other places when
     /// `CLAUDE_CONFIG_DIR` is set, even when it is set to the default folder.
     public init(account: Account, app: SupportedApp, catalog: AppCatalog) {
-        add(account.appFolder, as: app.appFolder, unless: catalog.defaultAppFolder(of: app))
+        for setting in [app.appFolder, app.appFolderAgain].compactMap(\.self) {
+            add(account.appFolder, as: setting, unless: catalog.defaultAppFolder(of: app))
+        }
         add(account.codeFolder, as: app.codeFolder, unless: catalog.defaultCodeFolder(of: app))
     }
 

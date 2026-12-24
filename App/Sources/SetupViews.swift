@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 final class SetupWindowController: NSObject, NSWindowDelegate {
     private let directory: AccountDirectory
-    private let receiver: LinkReceiver
+    private let links: LinksOverview
     private let general: GeneralSettings
     private let isDemo: Bool
     private var window: NSWindow?
@@ -14,9 +14,9 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
     /// The user hasn't finished or closed the setup.
     var isUnfinished: Bool { !directory.settings.value.isSetUp }
 
-    init(directory: AccountDirectory, receiver: LinkReceiver, general: GeneralSettings, isDemo: Bool) {
+    init(directory: AccountDirectory, links: LinksOverview, general: GeneralSettings, isDemo: Bool) {
         self.directory = directory
-        self.receiver = receiver
+        self.links = links
         self.general = general
         self.isDemo = isDemo
     }
@@ -30,7 +30,7 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let model = SetupModel { [weak self] in self?.window?.close() }
-        let view = SetupView(model: model, directory: directory, receiver: receiver, general: general, isDemo: isDemo)
+        let view = SetupView(model: model, directory: directory, links: links, general: general, isDemo: isDemo)
         let controller = NSHostingController(rootView: view)
         controller.sizingOptions = .preferredContentSize
         let window = NSWindow(contentViewController: controller)
@@ -53,7 +53,7 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
 struct SetupView: View {
     let model: SetupModel
     let directory: AccountDirectory
-    let receiver: LinkReceiver
+    let links: LinksOverview
     let general: GeneralSettings
     let isDemo: Bool
 
@@ -74,7 +74,7 @@ struct SetupView: View {
 
             Form { content }
                 .formStyle(.grouped)
-                .frame(height: 230)
+                .frame(height: 256)
 
             HStack {
                 if model.step.rawValue > 0 { Button("Back", action: model.back) }
@@ -92,8 +92,8 @@ struct SetupView: View {
         switch model.step {
         case .accounts: false
         case .startAtLogin: general.login.status == .off
-        case .control: general.control.status != .granted
-        case .links: !receiver.isOn
+        case .control: general.usedControls.contains { $0.status != .granted }
+        case .links: links.shown.contains { !$0.isOn }
         }
     }
 
@@ -106,8 +106,8 @@ struct SetupView: View {
         switch model.step {
         case .accounts: "Your accounts"
         case .startAtLogin: "Start at login"
-        case .control: "Allow links to reach Claude"
-        case .links: "Receive Claude links"
+        case .control: "Allow links to reach your accounts"
+        case .links: "Receive links"
         }
     }
 
@@ -115,13 +115,15 @@ struct SetupView: View {
         switch model.step {
         case .accounts:
             directory.accounts.isEmpty
-                ? "No account was found. Open Claude, and its account appears here. You can also add accounts in Settings."
+                ? "No account was found. Open \(directory.catalog.appNames), and its account appears here. You can also add accounts in Settings."
                 : "These accounts were found on this Mac. You can rename them and add more in Settings."
         case .startAtLogin: "AI Account Switch works best when it always runs."
         case .control: "macOS protects each app from the others, so it asks you once."
         case .links: "This is optional. Links that name an account work without it."
         }
     }
+
+    private func appName(_ account: Account) -> String { directory.catalog.app(id: account.app)?.name ?? account.app }
 
     @ViewBuilder
     private var content: some View {
@@ -134,7 +136,8 @@ struct SetupView: View {
                 HStack(spacing: 10) {
                     AccountIcon(account, in: directory, isDemo: isDemo)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(account.name).lineLimit(1)
+                        Text(directory.usedApps.count > 1 ? "\(account.name), \(appName(account))" : account.name)
+                            .lineLimit(1)
                         Text((account.appFolder as NSString).abbreviatingWithTildeInPath)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -144,8 +147,8 @@ struct SetupView: View {
                 }
             }
         case .startAtLogin: LoginSetting(login: general.login, isDemo: isDemo)
-        case .control: ControlSetting(control: general.control)
-        case .links: LinksSetting(receiver: receiver)
+        case .control: ForEach(general.usedControls, id: \.app.id) { control in Section { ControlSetting(control: control) } }
+        case .links: ForEach(links.shown, id: \.app.id) { receiver in Section { LinksSetting(receiver: receiver) } }
         }
     }
 }

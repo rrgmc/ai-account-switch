@@ -1,14 +1,14 @@
 # AI Account Switch
 
-A macOS menu bar app for people who use several Claude desktop accounts on one Mac. It gives each account its own Claude app, and it sends each link to the right account.
+A macOS menu bar app for people who use several Claude or ChatGPT desktop accounts on one Mac. It gives each account its own app, and it sends each link to the right account.
 
-This is an unofficial app. Anthropic didn't make it and doesn't endorse it.
+This is an unofficial app. Anthropic and OpenAI didn't make it and don't endorse it.
 
-It is at an early stage. It finds your running accounts, creates new ones, and opens each from its own copy of Claude with its own Dock icon. When the Dock opens a copy with the wrong account, the app corrects it. It delivers account links such as `ai-account-switch://open/work/claude://claude.ai/new`. If you turn it on in the settings, it also receives plain `claude://` links, and finds the right account or asks you. [Design](docs/design.md) says what is planned, and [Lessons learned](docs/lessons-learned.md) says how Claude and macOS behave.
+It is at an early stage. It finds your running accounts, creates new ones, and opens each from its own copy of Claude or ChatGPT with its own Dock icon. When the Dock opens a copy with the wrong account, the app corrects it. It delivers account links such as `ai-account-switch://open/work/claude://claude.ai/new`. If you turn it on in the settings, it also receives plain `claude://` and `codex://` links, and finds the right account or asks you. Support for ChatGPT is new, and not yet tested with real accounts. [Design](docs/design.md) says what is planned, and [Lessons learned](docs/lessons-learned.md) says how Claude, ChatGPT and macOS behave.
 
 ## Install
 
-You need macOS 14 or later, on Apple silicon or Intel, and the Claude desktop app.
+You need macOS 14 or later, on Apple silicon or Intel, and the Claude or ChatGPT desktop app.
 
 1. Download the disk image (`.dmg`) of the newest version from [Releases](https://github.com/rrgmc/ai-account-switch/releases).
 2. Open it, and drag AI Account Switch to Applications.
@@ -26,7 +26,7 @@ For example, [High Raven](https://github.com/rrgmc/highraven) shows your Claude 
 ai-account-switch://open/work/{link}
 ```
 
-Here `work` is the account's ID in AI Account Switch. Links with `default` go to your default account, whatever its ID is. That is the account of the original Claude app, until you choose "Make default" for another account in the settings.
+Here `work` is the account's ID in AI Account Switch. Links with `default` go to your default account, whatever its ID is. That is the account of the original app, until you choose "Make default" for another account in the settings. Claude and ChatGPT each have a default account, and the link decides which one is meant.
 
 ## Build and test
 
