@@ -26,7 +26,8 @@ targets:
   AIAccountSwitch:
     type: application
     platform: macOS
-    sources: [Sources]
+    # AppIcon.icon is an Icon Composer document. Xcode also makes the icon for macOS 14 and 15 from it.
+    sources: [Sources, AppIcon.icon]
     dependencies:
       - package: AccountSwitchCore
       - package: AccountSwitchCore
@@ -35,6 +36,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: AI Account Switch
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Where the app finds its updates, and the key that signs them. While one is empty, the app
         # never looks for updates. Only scripts/release-macos.sh passes the real ones.
         SPARKLE_FEED_URL: ""

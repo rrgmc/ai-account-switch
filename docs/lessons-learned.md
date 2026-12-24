@@ -242,6 +242,12 @@ We looked at Google's Antigravity app, version 2.42.0, and left it out. We didn'
 - **Give the link chooser its own window, and close it after the choice.** Juggler shows links in its main window and leaves that open.
 - **Leave out unrelated features.** MultiClaude also manages keep-awake, scrolling and usage. This project doesn't need them.
 
+### App icon
+
+- From one Icon Composer document, Xcode 27 makes the layered icon for macOS 26 and later, and `AppIcon.icns` for macOS 14 and 15. (Tested: both are in the built app)
+- **The `.icns` fills the inside of stroked lines,** although Icon Composer's own preview is right. Draw the layers as filled outlines. (Tested)
+- In dark mode, a white layer without a fill of its own takes the background color. Set the fill for each appearance in `icon.json`. (Tested with `ictool`)
+
 ## Code structure and tests
 
 - Put the routing decision in a function without side effects. Its input is the kind of link, the accounts, which are open and which one started it. Its output is send, open then send, ask, or drop. We tested every case this way without starting Claude.
