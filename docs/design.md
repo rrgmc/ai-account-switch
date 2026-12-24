@@ -278,8 +278,31 @@ Antigravity is left out. Its sign-in may be shared by all copies of the app, and
 - **Structure:** a library holds the link parser, the kinds of link, the decision and the waiting list. It doesn't depend on AppKit, and it has unit tests. The app holds the rest.
 - **No modal dialogs** for links, because they hold up other work.
 - **Distribution:** signed with a Developer ID and notarized, outside the Mac App Store. The store's sandbox would stop us from controlling Claude and reading its arguments. A version tag starts the release workflow, which builds a disk image for Apple silicon and Intel and publishes it on GitHub. Tested so far only with an ad hoc signature, without notarization.
-- **Updates:** [Sparkle](https://sparkle-project.org), before the first public release.
+- **Updates:** [Sparkle](https://sparkle-project.org), from the [update feed](#update-feed) of the latest release.
 - **Demo mode:** invented accounts, for screenshots and interface tests.
+
+### Update feed
+
+The feed is `appcast.xml`, a file of each GitHub release. Installed copies read it from `https://github.com/rrgmc/ai-account-switch/releases/latest/download/appcast.xml`, which GitHub sends to the latest release. The repository must be public for this.
+
+- **Prereleases:** GitHub never treats a prerelease as the latest release, and we make no feed for one. No copy is updated to a prerelease. A copy of a prerelease finds the next full release, when that has more commits.
+- **Contents:** only the newest version, with its section of `CHANGELOG.md` as release notes.
+- **Signatures:** one key signs the disk image and the feed. The app refuses a feed without a valid signature or for another app, and checks an update before unpacking it.
+- **Keys:** the environment `release` on GitHub holds the secret `SPARKLE_PRIVATE_KEY` and the variable `SPARKLE_PUBLIC_KEY`. The release fails before the build when one is missing or they don't belong together.
+- **Other builds:** Debug builds and `--test` releases have no feed. With `--demo-updates`, a demo accepts a feed only from `http://localhost`.
+
+To create the keys, run this once in the repository. The private key stays in the login keychain. Keep a backup of it.
+
+```bash
+xcodegen --spec App/project.yml
+xcodebuild -resolvePackageDependencies -project App/AIAccountSwitch.xcodeproj -scheme AIAccountSwitch -derivedDataPath build
+keys=build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys
+$keys --account ai-account-switch
+$keys --account ai-account-switch -p | gh variable set SPARKLE_PUBLIC_KEY --env release
+folder=$(mktemp -d) && $keys --account ai-account-switch -x "$folder/key" && gh secret set SPARKLE_PRIVATE_KEY --env release < "$folder/key"; rm -rf "$folder"
+```
+
+If the private key is lost, Sparkle's documentation says that it can still accept a new one, because the disk image also has our Developer ID. Never change the key and the Developer ID in the same release.
 
 ## Stages
 
@@ -346,7 +369,9 @@ Built, and tested with invented accounts, a stand-in app and small signed apps:
 - The General page and the first-run setup. Closing the setup skips the other steps.
 - [Sparkle](https://sparkle-project.org) 2.11.1. A build without a feed address and a public key never starts it. Automatic checks are on by default in a build that has both.
 
-The login item, the App Management permission and an update with Sparkle aren't tested yet.
+The login item and the App Management permission aren't tested yet.
+
+An update with Sparkle is tested between two ad hoc builds in demo mode, with a throwaway key and a feed on the same Mac. The app installed the update, quit and started again. It refused a changed feed and a changed disk image. An update between two real releases isn't tested yet.
 
 Test:
 
@@ -358,6 +383,7 @@ Test:
 
 Before the release:
 
+- [ ] Make the repository public, and create the [update keys](#update-feed).
 - [ ] Check Anthropic's terms on using several accounts, and its rules on using its name. Describe the app as unofficial.
 - [x] Credit MultiClaude and Juggler in the README.
 

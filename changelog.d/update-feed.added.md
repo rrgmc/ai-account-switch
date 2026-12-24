@@ -1,0 +1,1 @@
+- The app updates itself. It looks for a new version automatically, and the General page has a button to check now.
