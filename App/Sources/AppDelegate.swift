@@ -8,7 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var directory: AccountDirectory?
     private var presenter: WindowPresenter?
     private var statusItem: StatusItemController?
-    private var receiver: LinkReceiver?
+    private var receivers: [LinkReceiver] = []
     private var settings: SettingsWindowController?
     private var environment: AppEnvironment?
     private var opener: AccountOpener?
@@ -63,14 +63,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         manager.presenter = presenter
         environment.runtime.onChange = { [weak self] in self?.processesChanged() }
         environment.runtime.onBrowserForward = { [weak directory] in directory?.browserCameForward(after: $0) }
-        let receiver = LinkReceiver(
-            app: environment.catalog.apps[0], catalog: environment.catalog, system: environment.defaultApps,
-            settings: directory.settings, log: Log.write)
+        receivers = environment.catalog.apps.compactMap { app in
+            environment.defaultApps[app.id].map {
+                LinkReceiver(
+                    app: app, catalog: environment.catalog, system: $0, settings: directory.settings, log: Log.write)
+            }
+        }
         directory.refresh()
         self.directory = directory
         self.coordinator = coordinator
         self.presenter = presenter
-        self.receiver = receiver
         self.environment = environment
         self.opener = opener
         self.corrector = corrector
@@ -92,8 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard let environment, let directory, let coordinator, let receiver, let corrector, let manager
-        else { return }
+        guard let environment, let directory, let coordinator, let corrector, let manager else { return }
         if let folder = options?.demo?.renderFolder {
             Task {
                 do {
@@ -114,10 +115,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: directory.settings, log: Log.write)
         let general = GeneralSettings(
             login: StartAtLogin(item: environment.loginItem, log: Log.write),
-            control: ControlAccess(directory: directory, runtime: environment.runtime), updates: updates)
-        let setup = SetupWindowController(directory: directory, receiver: receiver, general: general, isDemo: isDemo)
+            controls: environment.catalog.apps.map {
+                ControlAccess(app: $0, directory: directory, runtime: environment.runtime)
+            },
+            updates: updates)
+        let links = LinksOverview(directory: directory, receivers: receivers)
+        let setup = SetupWindowController(directory: directory, links: links, general: general, isDemo: isDemo)
         let settings = SettingsWindowController(
-            directory: directory, receiver: receiver, manager: manager, general: general, isDemo: isDemo,
+            directory: directory, links: links, manager: manager, general: general, isDemo: isDemo,
             actions: AccountsPage.Actions(
                 changed: {
                     coordinator.accountsChanged()
@@ -128,12 +133,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.settings = settings
         self.setup = setup
         statusItem = StatusItemController(
-            directory: directory, coordinator: coordinator, receiver: receiver, corrector: corrector,
+            directory: directory, coordinator: coordinator, links: links, corrector: corrector,
             settings: settings, setup: setup, updates: updates, isDemo: isDemo)
         NSApp.mainMenu = .forWindows
         hasFinishedLaunching = true
         processesChanged()
-        Task { await receiver.start() }
+        for receiver in receivers { Task { await receiver.start() } }
         Task { await updates.run() }
         if demo?.makesCopies == true {
             Task { for account in directory.accounts { await manager.giveCopy(to: account.id) } }
@@ -159,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             await opener?.finish()
             await manager?.stop()
-            if let receiver, receiver.isHolding { await receiver.stop() }
+            for receiver in receivers where receiver.isHolding { await receiver.stop() }
             reply()
         }
         Task {

@@ -6,13 +6,22 @@ import SwiftUI
 @MainActor
 struct GeneralSettings {
     let login: StartAtLogin
-    let control: ControlAccess
+    /// One for each app.
+    let controls: [ControlAccess]
     let updates: Updates
+
+    /// Those of the apps that have accounts, or the first one when there is none.
+    var usedControls: [ControlAccess] {
+        let used = controls.filter(\.hasAccounts)
+        return used.isEmpty ? Array(controls.prefix(1)) : used
+    }
 
     func check() {
         login.check()
-        Task { await control.check() }
+        Task { await checkAll() }
     }
+
+    func checkAll() async { for control in controls { await control.check() } }
 }
 
 /// The settings window. Only the panel opens it, never a link.
@@ -47,7 +56,7 @@ final class SettingsWindowController {
         }
     }
 
-    private let receiver: LinkReceiver
+    private let links: LinksOverview
     private let general: GeneralSettings
     private let selection = AccountSelection()
     private let tabs = NSTabViewController()
@@ -62,15 +71,15 @@ final class SettingsWindowController {
     }()
 
     init(
-        directory: AccountDirectory, receiver: LinkReceiver, manager: AccountManager, general: GeneralSettings,
+        directory: AccountDirectory, links: LinksOverview, manager: AccountManager, general: GeneralSettings,
         isDemo: Bool, actions: AccountsPage.Actions = .init(), showSetup: @escaping () -> Void = {}
     ) {
-        self.receiver = receiver
+        self.links = links
         self.general = general
         tabs.tabStyle = .toolbar
         for page in Page.allCases {
             let view = switch page {
-            case .links: AnyView(LinksPage(directory: directory, receiver: receiver))
+            case .links: AnyView(LinksPage(directory: directory, links: links))
             case .accounts:
                 AnyView(AccountsPage(
                     directory: directory, manager: manager, selection: selection, isDemo: isDemo, actions: actions))
@@ -93,7 +102,7 @@ final class SettingsWindowController {
 
     /// Without a page, the last one stays selected.
     func show(page: Page?) {
-        receiver.check()
+        links.check()
         general.check()
         if let page { tabs.selectedTabViewItemIndex = page.rawValue }
         window.showInFront()

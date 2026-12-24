@@ -8,7 +8,8 @@ import CopyIcons
 struct AppEnvironment {
     let catalog: AppCatalog
     let runtime: any AccountRuntime
-    let defaultApps: any DefaultAppSystem
+    /// One for each app, by the app's ID. Each knows only the scheme of its app.
+    let defaultApps: [String: any DefaultAppSystem]
     let copies: any CopyStore
     let loginItem: any LoginItem
     /// Holds `accounts.json` and `settings.json`.
@@ -28,27 +29,33 @@ struct AppEnvironment {
         let runtime = SystemRuntime(
             catalog: catalog, readiness: LaunchThenSettle(settleTime: .seconds(3)), mayAskForPermission: true)
         return AppEnvironment(
-            catalog: catalog, runtime: runtime, defaultApps: SystemDefaultApps(scheme: SupportedApp.claude.scheme),
+            catalog: catalog, runtime: runtime, defaultApps: systemDefaultApps(catalog),
             copies: AppCopies(catalog: catalog, setIcon: IconPainter.set(_:original:copy:)),
             loginItem: SystemLoginItem(), folder: realFolder, isDemo: false)
     }
 
-    /// Without a target, no other process is involved. With a target, only the stand-in is, and its
-    /// copies are in the demo's own home folder. The demo's links have a scheme of their own, so nothing here can reach the real links.
+    private static func systemDefaultApps(_ catalog: AppCatalog) -> [String: any DefaultAppSystem] {
+        Dictionary(uniqueKeysWithValues: catalog.apps.map { ($0.id, SystemDefaultApps(scheme: $0.scheme)) })
+    }
+
+    /// Without a target, no other process is involved. With targets, only the stand-ins are, and their
+    /// copies are in the demo's own home folder. The demo's links have schemes of their own, so nothing
+    /// here can reach the real links.
     static func demo(_ options: LaunchOptions.Demo) throws -> AppEnvironment {
         let home = options.folder.appending(path: "home", directoryHint: .isDirectory).path
-        var app = SupportedApp.claude
-        app.scheme = DemoData.linkScheme
         let runtime: any AccountRuntime
         let catalog: AppCatalog
         let copies: any CopyStore
-        if let target = options.target {
-            guard Bundle(url: target)?.bundleIdentifier == DemoData.standInBundleID else {
-                throw Problem.notTheStandIn
-            }
-            app.bundleID = DemoData.standInBundleID
-            app.originalPaths = [target.path]
-            catalog = AppCatalog(apps: [app], home: home)
+        if !options.targets.isEmpty {
+            catalog = AppCatalog(
+                apps: try options.targets.map { target in
+                    guard let id = Bundle(url: target)?.bundleIdentifier,
+                          var app = DemoData.apps.first(where: { DemoData.standInBundleID(of: $0) == id })
+                    else { throw Problem.notTheStandIn }
+                    app.bundleID = id
+                    app.originalPaths = [target.path]
+                    return app
+                }, home: home)
             runtime = SystemRuntime(
                 catalog: catalog, readiness: LaunchThenSettle(settleTime: .milliseconds(500)),
                 mayAskForPermission: false)
@@ -60,15 +67,17 @@ struct AppEnvironment {
                     at: url, to: trash.appending(path: "\(UUID().uuidString) \(url.lastPathComponent)"))
             })
         } else {
-            app.bundleID = "com.example.invented"
-            app.originalPaths = [DemoData.appPath("Claude")]
-            catalog = AppCatalog(apps: [app], home: home)
+            catalog = AppCatalog(
+                apps: DemoData.apps.map { app in
+                    var app = app
+                    app.bundleID = "com.example.invented.\(app.id)"
+                    return app
+                }, home: home)
             runtime = InventedRuntime(catalog: catalog)
             copies = InventedCopies()
         }
-        try DemoData.write(to: options.folder, catalog: catalog, target: options.target)
-        let defaultApps: any DefaultAppSystem = options.usesRealDefaultApp
-            ? SystemDefaultApps(scheme: DemoData.linkScheme) : InventedDefaultApps()
+        try DemoData.write(to: options.folder, catalog: catalog, isInvented: options.targets.isEmpty)
+        let defaultApps = options.usesRealDefaultApp ? systemDefaultApps(catalog) : InventedDefaultApps.all(catalog)
         return AppEnvironment(
             catalog: catalog, runtime: runtime, defaultApps: defaultApps, copies: copies, loginItem: InventedLoginItem(),
             folder: options.folder, isDemo: true)

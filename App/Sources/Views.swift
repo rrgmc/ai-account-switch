@@ -49,6 +49,20 @@ extension AccountIcon {
     }
 }
 
+/// Stands above the accounts of one app, when there are accounts of several.
+struct AppHeading: View {
+    let app: SupportedApp
+
+    var body: some View {
+        Text(app.name)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.top, 6)
+            .padding(.bottom, 2)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 struct DemoMark: View {
     var body: some View {
         Text("Demo")
@@ -73,7 +87,7 @@ struct PanelView: View {
     }
 
     let directory: AccountDirectory
-    let receiver: LinkReceiver
+    let receivers: [LinkReceiver]
     /// Accounts whose copy runs with the wrong folders.
     var uncorrected: Set<AccountID> = []
     let lastResult: String?
@@ -95,19 +109,22 @@ struct PanelView: View {
             .padding(.bottom, 6)
 
             if directory.accounts.isEmpty {
-                Text("Open Claude, and its account appears here.")
+                Text("Open \(directory.catalog.appNames), and its account appears here.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 14)
                     .padding(.bottom, 10)
             }
-            ForEach(directory.accounts) { account in
-                PanelRow(
-                    account: account, icon: AccountIcon(account, in: directory, isDemo: isDemo),
-                    state: state(of: account), isOpen: directory.openAccounts[account.id] != nil, actions: actions)
+            ForEach(directory.usedApps, id: \.id) { app in
+                if directory.usedApps.count > 1 { AppHeading(app: app).padding(.leading, 14) }
+                ForEach(directory.accounts(of: app)) { account in
+                    PanelRow(
+                        account: account, icon: AccountIcon(account, in: directory, isDemo: isDemo),
+                        state: state(of: account), isOpen: directory.openAccounts[account.id] != nil, actions: actions)
+                }
+                .padding(.horizontal, 6)
             }
-            .padding(.horizontal, 6)
             ForEach(directory.accounts.filter { uncorrected.contains($0.id) }) { account in
                 Label(
                     "\(account.name) was opened without its folders. Click it to open it correctly.",
@@ -126,11 +143,13 @@ struct PanelView: View {
                     Label(problem.text, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.primary)
                 }
-                if receiver.needsUser {
-                    Label(receiver.summary, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.primary)
-                } else {
-                    Text(receiver.summary)
+                ForEach(receivers, id: \.app.id) { receiver in
+                    if receiver.needsUser {
+                        Label(receiver.summary, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.primary)
+                    } else {
+                        Text(receiver.summary)
+                    }
                 }
                 Text("Last link: \(lastResult ?? "none yet")")
             }
@@ -298,6 +317,7 @@ private struct ChooserRow: View {
                 icon
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.account.name).fontWeight(.medium).lineLimit(1)
+                    if let app = model.appName(of: row) { Text(app).font(.caption).opacity(0.85) }
                     if let reason = model.reason(for: row) { Text(reason).font(.caption).opacity(0.85) }
                 }
                 Spacer(minLength: 8)

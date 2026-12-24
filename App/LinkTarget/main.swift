@@ -1,6 +1,6 @@
 import AppKit
 
-/// Stands in for Claude in delivery tests. It reads its data folder as Claude does, and writes each
+/// Stands in for Claude or ChatGPT in delivery tests. It reads its data folder as they do, and writes each
 /// link that it receives to `received-links` there, one per line. `events` says what happened when.
 ///
 /// It doesn't quit while a file called `refuses-to-quit` is there.
@@ -8,9 +8,15 @@ import AppKit
 final class Target: NSObject, NSApplicationDelegate {
     private var window: NSWindow?
     private let folder: URL = {
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Link Target"
+        let fallback = URL.temporaryDirectory.appending(path: name)
+        if name.contains("ChatGPT") {
+            let variable = ProcessInfo.processInfo.environment["CODEX_ELECTRON_USER_DATA_PATH"] ?? ""
+            return variable.isEmpty ? fallback : URL(filePath: variable)
+        }
         let prefix = "--user-data-dir="
         let argument = CommandLine.arguments.last { $0.hasPrefix(prefix) }?.dropFirst(prefix.count)
-        return argument.map { URL(filePath: String($0)) } ?? URL.temporaryDirectory.appending(path: "Link Target")
+        return argument.map { URL(filePath: String($0)) } ?? fallback
     }()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -25,7 +31,7 @@ final class Target: NSObject, NSApplicationDelegate {
             backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.title = folder.lastPathComponent
-        window.contentView = NSTextField(labelWithString: "Stands in for Claude in tests.")
+        window.contentView = NSTextField(labelWithString: "Stands in for another app in tests.")
         window.center()
         window.makeKeyAndOrderFront(nil)
         self.window = window

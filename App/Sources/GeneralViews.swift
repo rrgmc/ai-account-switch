@@ -16,7 +16,9 @@ struct GeneralPage: View {
     var body: some View {
         Form {
             Section { LoginSetting(login: settings.login, isDemo: isDemo) }
-            Section { ControlSetting(control: settings.control) }
+            Section {
+                ForEach(settings.usedControls, id: \.app.id) { ControlSetting(control: $0) }
+            }
             Section { UpdateSetting(updates: settings.updates) }
             Section {
                 LabeledContent("First-run setup") { Button("Show again", action: showSetup) }
@@ -66,13 +68,13 @@ struct ControlSetting: View {
             case .noOpenAccount: Button("Check") { Task { await control.check() } }
             }
         } label: {
-            Text("Control Claude")
+            Text("Control \(control.app.name)")
             Text(explanation).fixedSize(horizontal: false, vertical: true)
         }
         if control.status == .denied {
             WarningLabel(
                 "Links can't reach your accounts. Open System Settings, Privacy & Security, Automation, and turn on "
-                    + "Claude under AI Account Switch.")
+                    + "\(control.app.name) under AI Account Switch.")
         }
     }
 
@@ -83,7 +85,7 @@ struct ControlSetting: View {
         case .notAsked:
             "AI Account Switch needs this to give your accounts their links. It uses it for nothing else. "
                 + "When you click Allow, macOS asks you."
-        case .noOpenAccount: "Open an account first. macOS answers only while Claude is running."
+        case .noOpenAccount: "Open an account first. macOS answers only while \(control.app.name) is running."
         }
     }
 }
