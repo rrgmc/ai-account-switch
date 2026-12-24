@@ -565,9 +565,7 @@ private struct AccountDetails: View {
     }
 
     private func preview(_ state: AccountManager.CopyState) -> NSImage {
-        let original = directory.catalog.app(id: account.app)
-            .map(directory.catalog.originalPaths(of:))?.first(where: FileManager.default.fileExists(atPath:))
-        let image = original.map(NSWorkspace.shared.icon(forFile:)) ?? NSWorkspace.shared.icon(for: .application)
+        let image = directory.installedOriginal(of: account).map(NSWorkspace.shared.icon(forFile:)) ?? NSWorkspace.shared.icon(for: .application)
         guard state != .original else { return image }
         return IconPainter.preview(
             CopyIcon(color: directory.color(of: account.id), name: account.name), on: image, size: 48)

@@ -1,0 +1,1 @@
+- A new color or name shows at once on the account's icon in the menu and the settings. The Dock icon still changes after you quit the account.
