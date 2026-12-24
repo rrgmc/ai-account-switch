@@ -457,6 +457,29 @@ struct CopyUpkeepTests {
         #expect(all.copies.prepared == 0)
     }
 
+    @Test func iconInAnOlderStyleIsDrawnAgain() async throws {
+        let old = try JSONDecoder().decode(CopyIcon.self, from: Data(#"{"color": "green", "letter": "W"}"#.utf8))
+        let new = CopyIcon(color: .green, letter: "W")
+        #expect(old != new)
+        #expect(try JSONDecoder().decode(CopyIcon.self, from: JSONEncoder().encode(new)) == new)
+
+        all.directory.setColor(.green, of: all.id("work"))
+        #expect(all.directory.setCopy(OwnCopy(path: work, icon: old), of: all.id("work")))
+        all.copies.icons[work] = old
+        #expect(all.manager.copyState(of: account("work")) == .oursChangesLater)
+        await all.manager.tryAgain(all.id("work"))
+        #expect(all.copies.icons[work] == new)
+        #expect(all.manager.copyState(of: account("work")) == .ours)
+        #expect(all.copies.prepared == 0)
+    }
+
+    @Test func orangeIsSuggestedLast() {
+        #expect(AccountColor.allCases.contains(.orange))
+        let ids = all.directory.accounts.map(\.id)
+        for (id, color) in zip(ids, [AccountColor.blue, .green, .purple]) { all.directory.setColor(color, of: id) }
+        #expect(AccountDraft(app: .claude, directory: all.directory).color == .pink)
+    }
+
     @Test func missingOriginalLeavesTheCopyAlone() async {
         all.copies.original = nil
         all.coordinator.show(all.id("work"))

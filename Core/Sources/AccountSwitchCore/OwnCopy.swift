@@ -1,7 +1,12 @@
 /// The color and the letter on the icon of a copy.
 public struct CopyIcon: Codable, Hashable, Sendable {
+    /// Raise this when the drawing changes, so that the existing copies get the new one.
+    /// In style 1, only the badge had the color. In style 2, the whole icon has it.
+    static let currentStyle = 2
+
     public var color: AccountColor
     public var letter: String
+    private var style = Self.currentStyle
 
     public init(color: AccountColor, letter: String) {
         self.color = color
@@ -11,6 +16,14 @@ public struct CopyIcon: Codable, Hashable, Sendable {
     /// The first letter of the account's name.
     public init(color: AccountColor, name: String) {
         self.init(color: color, letter: name.first.map { String($0).uppercased() } ?? "?")
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        color = try values.decode(AccountColor.self, forKey: .color)
+        letter = try values.decode(String.self, forKey: .letter)
+        // Version 1.1.0 and older don't write it.
+        style = try values.decodeIfPresent(Int.self, forKey: .style) ?? 1
     }
 }
 

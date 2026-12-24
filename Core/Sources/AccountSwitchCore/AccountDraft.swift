@@ -41,7 +41,9 @@ public final class AccountDraft {
         self.app = app
         self.directory = directory
         let used = Set(directory.accounts.map { directory.color(of: $0.id) })
-        color = AccountColor.allCases.first { !used.contains($0) } ?? .blue
+        // Orange comes last, because Claude's own icon is orange.
+        let suggestions = AccountColor.allCases.filter { $0 != .orange } + [.orange]
+        color = suggestions.first { !used.contains($0) } ?? .blue
     }
 
     public subscript(field: Field) -> String {

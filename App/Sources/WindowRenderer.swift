@@ -141,8 +141,13 @@ struct WindowRenderer {
                 id: .link(index), title: title, detail: detail,
                 lifetime: detail != nil ? .untilClosed : index == 0 ? .untilReplaced : .brief))
         }
-        let appIcon = AccountIcon(
-            account: account, color: .green, appPath: "/System/Applications/Calculator.app", isDemo: false)
+        let appIcon = HStack {
+            ForEach([AccountIcon.Mark.none, .badge, .circle], id: \.self) { mark in
+                AccountIcon(
+                    account: account, color: .green, appPath: "/System/Applications/Calculator.app", mark: mark,
+                    isDemo: false)
+            }
+        }
         return [
             ("account-icon", AnyView(appIcon)), ("icon", icon(false)), ("icon-attention", icon(true)),
             ("icon-update", icon(false, hasUpdate: true)), ("panel-update", panel(off, "chat, sent to Work", update: "1.2.0")),

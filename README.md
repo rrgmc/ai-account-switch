@@ -10,7 +10,7 @@ Use several Claude or ChatGPT desktop accounts on one Mac, side by side. AI Acco
 </picture>
 
 - **All accounts at once.** Each account stays signed in, with its own chats, connectors and coding sessions.
-- **One Dock icon for each account.** The accounts that you add show their color and first letter on it.
+- **One Dock icon for each account.** The accounts that you add have an icon in their own color, with their first letter.
 - **Links open in the right account.** When the app can't tell which account a link is for, it asks you.
 
 This is an unofficial app. Anthropic and OpenAI didn't make it and don't endorse it. The screenshots show invented accounts.
