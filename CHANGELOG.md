@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-24
+
+### Changed
+
+- The whole icon of an account that you added now has the account's color, not only its badge. Accounts that you already have get the new icon while they are closed. macOS can ask you to allow this under App Management.
+- The app's own windows show the badge with the color and letter on the accounts that use the original app too. Their Dock icon stays as it is.
+
 ## [1.1.0] - 2026-12-24
 
 ### Changed
