@@ -213,9 +213,9 @@ We look 10 seconds after an account closes, and again just before one opens. The
 
 ## App icon
 
-The app icon shows two invented symbols, a sunburst and a swirl, with two arrows that run in a circle between them. The background is split into orange and green. The symbols suggest AI apps, and must stay clearly different from the logos of real companies.
+The app icon shows two invented symbols, a burst of dots and three linked rings, with two arrows that run in a circle between them. The background is split into orange and green. The symbols suggest AI apps, and must stay clearly different from the logos of real companies.
 
-The menu bar keeps its own single-color symbol.
+The menu bar shows the same symbols in a single color, with fewer dots and thicker lines, so that they stay clear at 18 points.
 
 ## Screens
 
