@@ -122,7 +122,7 @@ ai-account-switch://open/work/{link}
 
 "Copy account link" copies the part before `/{link}`. A program that prefers to find the accounts by itself can read [the accounts file](#the-accounts-file).
 
-[High Raven](https://github.com/rrgmc/highraven) has such a setting, in **Settings > App Links**. It chooses the address by the Claude account that a session is signed in to. The code folder isn't enough for that, because a session of the desktop app can use another account than its folder. When our app isn't installed, High Raven opens the plain Claude link.
+[High Raven](https://github.com/rrgmc/highraven) has such a setting, in **Settings > App Links**, from the version after 1.3.1. Opening a real session through it isn't tested yet. It chooses the address by the Claude account that a session is signed in to. The code folder isn't enough for that, because a session of the desktop app can use another account than its folder. When our app isn't installed, High Raven opens the plain Claude link.
 
 ## Claude links
 

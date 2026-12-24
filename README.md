@@ -20,7 +20,7 @@ The app is signed and notarized. It looks for a new version once a day and shows
 
 A program that opens Claude links can send each one to an account, if you can set the address that it opens. Choose "Copy account link" in the account's "…" menu, and add `/` and the place where that program puts the link.
 
-For example, [High Raven](https://github.com/rrgmc/highraven) shows your Claude Code sessions and opens them in Claude. In its **Settings > App Links**, choose an account and type:
+For example, [High Raven](https://github.com/rrgmc/highraven) shows your Claude Code sessions and opens them in Claude. In its **Settings > App Links**, which comes with the version after 1.3.1, choose an account and type:
 
 ```text
 ai-account-switch://open/work/{link}
