@@ -142,7 +142,7 @@ struct WindowRenderer {
                 lifetime: detail != nil ? .untilClosed : index == 0 ? .untilReplaced : .brief))
         }
         let appIcon = HStack {
-            ForEach([AccountIcon.Mark.none, .badge, .circle], id: \.self) { mark in
+            ForEach([AccountIcon.Mark.none, .copy, .badge, .circle], id: \.self) { mark in
                 AccountIcon(
                     account: account, color: .green, appPath: "/System/Applications/Calculator.app", mark: mark,
                     isDemo: false)

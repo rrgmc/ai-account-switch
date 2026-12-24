@@ -10,8 +10,11 @@ extension AccountColor {
 /// The icon of the account's app, or a letter when there is no such app.
 struct AccountIcon: View {
     enum Mark {
-        /// Our copies have the color and the letter in their own icon.
+        /// Leaves the icon as it is.
         case none
+        /// Draws the icon of our copy from the original's. The copy itself keeps its old icon while it
+        /// runs, and a new color or name must show at once.
+        case copy
         /// The original app has no mark in the Dock, so we add the badge of our copies to it here.
         case badge
         /// Tells apart the copies of other tools, which can all look like the original, or have a badge.
@@ -50,19 +53,38 @@ struct AccountIcon: View {
     }
 
     private func image(_ original: NSImage) -> NSImage {
-        guard mark == .badge else { return original }
-        return IconPainter.badged(CopyIcon(color: color, name: account.name), on: original, size: Self.size)
+        let icon = CopyIcon(color: color, name: account.name)
+        return switch mark {
+        case .none, .circle: original
+        case .copy: IconPainter.preview(icon, on: original, size: Self.size)
+        case .badge: IconPainter.badged(icon, on: original, size: Self.size)
+        }
     }
 }
 
 extension AccountIcon {
     @MainActor
     init(_ account: Account, in directory: AccountDirectory, isDemo: Bool) {
-        self.init(
-            account: account, color: directory.color(of: account.id), appPath: directory.appPath(of: account.id),
-            mark: directory.usesOriginalApp(account) ? .badge
-                : directory.ownCopy(of: account.id)?.icon == nil ? .circle : .none,
-            isDemo: isDemo)
+        var appPath = directory.appPath(of: account.id), mark = Mark.circle
+        if directory.usesOriginalApp(account) {
+            mark = .badge
+        } else if let copy = directory.ownCopy(of: account.id) {
+            if let original = directory.installedOriginal(of: account) {
+                appPath = original
+                mark = .copy
+            } else if copy.icon != nil {
+                mark = .none
+            }
+        }
+        self.init(account: account, color: directory.color(of: account.id), appPath: appPath, mark: mark, isDemo: isDemo)
+    }
+}
+
+extension AccountDirectory {
+    /// Where the original of the account's app is, when it is installed.
+    func installedOriginal(of account: Account) -> String? {
+        catalog.app(id: account.app).map(catalog.originalPaths(of:))?
+            .first(where: FileManager.default.fileExists(atPath:))
     }
 }
 
