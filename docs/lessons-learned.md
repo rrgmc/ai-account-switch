@@ -107,7 +107,7 @@ If such a link goes to the wrong account:
 
 With a Claude Code session open, we connected a connector of the claude.ai account twice. Each time, a link to that session arrived, and Claude added the connector to the session about a second later. (Tested) The first time, a second link to the session followed 17 seconds later. We don't know why. No link of another kind arrived. We didn't see what else the link contained, because we log only its kind.
 
-Without a session, we connected it in Claude's settings, over a new chat. It came back as a "new chat" link. (Tested) So a connector sign-in seems to return to the page behind the settings.
+Without a session, we connected it in Claude's settings, over a new chat. It came back as a "new chat" link, and the connector was connected in the account that got it. (Tested) So a connector sign-in seems to return to the page behind the settings.
 
 The tool servers of Claude Code plugins sign in differently. They return to an address on `localhost`, so no `claude://` link arrives and nothing needs routing. (Tested)
 
@@ -132,7 +132,7 @@ The host and first part of the path say what a link is for. (Code)
 | `claude://claude.ai/mcp-auth-callback` | Connector sign-in | Finish connecting a connector |
 | `claude://login/google-auth`, `claude://claude.ai/magic-link`, `claude://claude.ai/sso-callback` | Account sign-in | Finish signing in |
 | `claude://claude.ai/chat`, `claude://claude.ai/project` | Open a chat or project | Open a chat, Open a project |
-| `claude://claude.ai/new` | New chat | Start a new chat |
+| `claude://claude.ai/new` | New chat. `?q=` fills in the message without sending it, and Claude warns about it (Tested) | Start a new chat |
 | `claude://claude.ai/epitaxy`, `claude://claude.ai/code`, `claude://code`, `claude://resume` | Claude Code session | Open a Claude Code session |
 | `claude://cowork` | Cowork task or shared artifact | Open in Cowork |
 | Anything else | Unknown | Open a Claude link |

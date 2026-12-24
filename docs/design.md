@@ -302,7 +302,7 @@ With a real Claude, an account link opened a new chat in the right account. Our 
 Test:
 
 - [ ] A link delivered to a real Claude opens the right session. Note what macOS asks. Links open the right session. We still have to note the text of the permission prompt.
-- [ ] Links from a browser, from Terminal and from a Qt app arrive unchanged.
+- [ ] Links from a browser, from Terminal and from a Qt app arrive unchanged. A link from Chrome with encoded characters did: Claude showed its text correctly. A Qt app isn't tested yet.
 - [ ] A link to a closed account arrives. Measure how long Claude needs to be ready, and look for a better signal than a fixed wait. A "new chat" link arrived, 3.4 seconds after we opened the account. 3 seconds of that are our fixed wait, so we still don't know how long Claude needs.
 - [x] The account comes forward from another Space. macOS switched to its Space.
 - [ ] Links with a made-up code leave no trace of the code in the log.
@@ -324,7 +324,7 @@ With a real Claude, connector sign-ins arrive as Claude links, so this stage can
 Test:
 
 - [x] A real connector sign-in arrives as a Claude link, and finishes in the chosen account. If connector sign-ins don't arrive as Claude links, stop and rethink this stage. Tested twice with a session open.
-- [x] A connector sign-in that was started outside a session, such as in Claude's settings. Note the kind of link, and whether we ask. It came back as a "new chat" link. We asked, and the right account was preselected.
+- [x] A connector sign-in that was started outside a session, such as in Claude's settings. Note the kind of link, and whether we ask. It came back as a "new chat" link. We asked, the right account was preselected, and the connector was connected.
 - [ ] A connector link sent to the wrong account. Use a connector that is easy to disconnect.
 - [ ] The account preselected for sign-ins is the right one. Record this for a few days of normal use.
 - [x] The links return to the previous app when our app quits. They went back to Juggler, and our app took them again at its next start.
