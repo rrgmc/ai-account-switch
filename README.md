@@ -84,6 +84,27 @@ ai-account-switch://open/work/{link}
 
 Links with `default` in place of the ID go to your default account. That is the account of the original app, until you click **Make default** for another account in the settings. Claude and ChatGPT each have a default account, and the link decides which one is meant.
 
+### Open a folder in the terminal
+
+Some links name a folder to work in, such as `claude://code/new?folder=/Users/you/project` for Claude and `codex://threads/new?path=/Users/you/project` for ChatGPT. You can open such a folder in a terminal, with the `claude` or `codex` command of the account that you choose:
+
+1. On the **General** page of the settings, choose Terminal, iTerm or Ghostty.
+2. Hold Option (⌥) while you open the link, until the app asks for the account.
+3. Click the terminal symbol beside an account. To open the desktop app, click the account itself.
+
+Without Option, the link opens as before. When the app asks for the account anyway, it shows the terminal symbols too.
+
+A program can also open the terminal directly, with `terminal` in place of `open` in the account link:
+
+```text
+ai-account-switch://terminal/work/claude://code/new?folder=/Users/you/project
+```
+
+- The command must be installed. It can ask you to sign in once for each account.
+- The terminal gets only the folder. A message in the link is left out.
+- The command uses the account's own sign-in. API keys in your shell's settings, such as `ANTHROPIC_API_KEY`, are not passed on.
+- Ghostty can ask whether it may run the file that starts the command.
+
 ## Update
 
 The app looks for a new version once a day and shows it in the menu bar. You can turn this off on the **General** page of the settings. To install a new version, download it, quit AI Account Switch, and drag the new version to Applications.

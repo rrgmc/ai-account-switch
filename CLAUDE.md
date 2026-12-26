@@ -30,6 +30,7 @@ bash scripts/release-macos.sh 0.1.0 --test
 - `--demo-chatgpt-target "$PWD/build/Build/Products/Debug/ChatGPT Link Target.app"` is `--demo-target` for ChatGPT. Pass one or both. Delivery needs a permission from macOS, which only the user can give.
 - `--demo-default-app` lets the demo change the default app of the test scheme in macOS. Without it, only an invented system changes. Link Target declares the test scheme too, so `open` without `-a` can start it.
 - With `--demo-target`, `--demo-copies` gives each closed account a copy in the demo's own home folder. Start one with `open -n` and no arguments to test a correction. Afterwards, unregister the copies with `lsregister -u`.
+- `--demo-terminal` lets the demo open real terminals, with a program that only writes its folder and variables to `terminal-events` in the data folder. Without it, no terminal opens.
 - Add a link before `--args` to test a link that starts the app.
 - With `--demo-target`, the accounts are real processes of Link Target, which stands in for Claude and writes the links it receives to its data folder, and what happened when to `events`. It doesn't quit while `refuses-to-quit` is there. The demo never triggers a permission prompt.
 - Start the app with `open`. A program started directly from a terminal acts with the terminal's permissions.
@@ -39,7 +40,7 @@ bash scripts/release-macos.sh 0.1.0 --test
 
 - `Core`: a Swift package without AppKit. It holds everything that can be tested without real processes, including `LinkCoordinator`, which takes a link from its arrival to its result, and `LinkReceiver`, which takes the Claude links and returns them. `AccountManager` creates and removes accounts and looks after the copies, `AccountOpener` opens accounts, and `StartCorrector` corrects starts from the Dock.
 - `Core/Sources/CopyIcons`: draws and sets the icons of the copies. It needs AppKit, and it is in the package so that `swift test` covers it.
-- `App/Sources`: the app. `SystemRuntime` handles real processes, and `InventedRuntime` handles the demo's. `SystemDefaultApps` and `InventedDefaultApps` do the same for the default app, `AppCopies` and `InventedCopies` for the copies, and `SystemLoginItem` and `InventedLoginItem` for the start at login.
+- `App/Sources`: the app. `SystemRuntime` handles real processes, and `InventedRuntime` handles the demo's. `SystemDefaultApps` and `InventedDefaultApps` do the same for the default app, `AppCopies` and `InventedCopies` for the copies, and `SystemLoginItem` and `InventedLoginItem` for the start at login, and `SystemTerminals` and `InventedTerminals` for the terminals.
 - `App/project.yml`: the Xcode project and the Info.plist files are generated from this. Don't commit them.
 - `App/AppIcon.icon`: the app icon, an Icon Composer document. Draw its layers as filled outlines, without strokes. The [lessons](docs/lessons-learned.md#app-icon) say why.
 - `App/Assets.xcassets`: the menu bar icon, which repeats the symbols of the app icon. Change both together.
@@ -54,6 +55,7 @@ bash scripts/release-macos.sh 0.1.0 --test
 
 - **Never log, show or save a full link.** Pass links as `RawLink`, which prints redacted, and read `.text` only to deliver. Never log the text of a macOS error. Test new paths with a recognizable fake code.
 - **Never rebuild a link from parsed parts,** and compare links by bytes. Swift's `==` on strings isn't exact.
+- **Give a terminal only the folder of a link,** quoted, and nothing else from it.
 - **Never send a link to an account that the user or the link didn't choose.** Sign-in and unknown links always ask. A link of unusual form counts as unknown.
 - **Never let a test build declare the `claude` or `codex` scheme.** macOS registers every build, and could then send it real links. Check the schemes in the built Info.plist.
 - **Take the links only when the user asks, at our start, and after a start of Claude.** At other times only report who has them, so that two apps don't take them from each other in a loop.

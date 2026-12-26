@@ -147,6 +147,19 @@ Claude Code writes `sessions/<pid>.json` in its code folder for each running ses
 
 Juggler also routes `codex://` links for the ChatGPT app. Keep the scheme and the link kinds in a table, so that another app can be added later.
 
+### Links with a folder
+
+- `claude://code/new?folder=<path>` starts a Claude Code session in the folder. It can have several `folder` entries. `ssh_host` and `ssh_folder` name a folder of another computer, and Claude refuses them together with `folder`. (Code)
+- `claude://cowork/new` also takes `folder`, for Cowork, which has no command for the terminal. (Code)
+
+## Running the command-line programs
+
+- `claude` and `codex` read the same code folder as the desktop apps, from `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. Each folder of Claude Code has [its own sign-in](https://code.claude.com/docs/en/authentication), in the Keychain. We don't know whether the desktop app shares it. (Reported)
+- `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN` come before the sign-in of the folder. (Reported)
+- An alias or a variable in the shell's settings can choose another account. Set the variables after those settings have loaded, and start the program from `sh`, which doesn't know the alias. (Tested)
+- An app opened from the Dock doesn't know the user's `PATH`. Start the user's shell with `-l -i` to get it. `csh` and `tcsh` accept `-l` only alone. (Tested)
+- Terminal, iTerm and Ghostty run a `.command` file that `NSWorkspace` opens with them, without a permission to control them. (Tested) Ghostty can first ask whether it may execute the file. (Code) Tabby doesn't declare that it opens such files.
+
 ## Designing the link chooser
 
 Juggler already asks which account a link belongs to. (Reported) These points are where this project can do better.
@@ -236,8 +249,8 @@ We read version 26.1218.42203, and once started it twice with empty folders on 2
 | Link | Purpose |
 | --- | --- |
 | `codex://connector/oauth_callback` | Finishes a connector sign-in |
-| `codex://new`, `codex://threads/new` | New chat |
-| `codex://threads/<ID>`, `codex://threads/wake/<ID>` | An existing chat |
+| `codex://new`, `codex://threads/new` | New chat. `path` is the folder to work in, and `prompt` fills in the message. [Documented](https://developers.openai.com/codex/app/commands) |
+| `codex://threads/<ID>`, `codex://threads/wake/<ID>` | An existing chat. With `view=review`, `path` is a file and not a folder |
 | `codex://chatgpt/share/<ID>`, `codex://shared-thread` | A shared chat |
 | `codex://plugins/install`, `codex://pets/install`, `codex://codex-app/apply-config` | Installs or changes something |
 | `codex://settings/connections/remoteControl/add` | Pairs a device |
