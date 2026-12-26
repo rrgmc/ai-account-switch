@@ -103,7 +103,7 @@ ai-account-switch://terminal/work/claude://code/new?folder=/Users/you/project
 - The command must be installed. It can ask you to sign in once for each account.
 - The terminal gets only the folder. A message in the link is left out.
 - The command uses the account's own sign-in. API keys in your shell's settings, such as `ANTHROPIC_API_KEY`, are not passed on.
-- Ghostty can ask whether it may run the file that starts the command.
+- For Ghostty, macOS asks once whether AI Account Switch may control it. If you refuse, Ghostty itself asks each time whether it may run the command.
 
 ## Update
 

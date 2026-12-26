@@ -107,13 +107,19 @@ final class SystemRuntime: AccountRuntime {
             Log.write("macOS would ask for permission here, and the demo doesn't")
             return .denied
         }
-        let pid = process.pid
+        return await Self.permission(
+            for: process.pid, AEEventClass(kInternetEventClass), AEEventID(kAEGetURL), ask: ask)
+    }
+
+    static func permission(
+        for pid: Int32, _ eventClass: AEEventClass, _ eventID: AEEventID, ask: Bool
+    ) async -> ControlPermission {
         // This call returns only when the user has answered.
         let status = await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let target = NSAppleEventDescriptor(processIdentifier: pid)
-                continuation.resume(returning: AEDeterminePermissionToAutomateTarget(
-                    target.aeDesc, AEEventClass(kInternetEventClass), AEEventID(kAEGetURL), ask))
+                continuation.resume(
+                    returning: AEDeterminePermissionToAutomateTarget(target.aeDesc, eventClass, eventID, ask))
             }
         }
         switch Int(status) {

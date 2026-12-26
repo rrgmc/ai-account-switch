@@ -122,6 +122,12 @@ public struct TerminalCommand: Sendable, CustomStringConvertible, CustomReflecta
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// Read it only to open the folder.
+    public var folderPath: String { folder.path }
+
+    /// What a terminal runs in place of opening the file.
+    public static func line(running file: URL) -> String { "/bin/sh \(quoted(file.path))" }
+
     /// Text that a shell takes literally.
     static func quoted(_ text: String) -> String {
         "'" + text.replacing("'", with: "'\\''") + "'"

@@ -353,6 +353,10 @@ struct TerminalScriptTests {
             == "\(folder)|/wrong|/Users/you/.chatgpt-work|wrong|none")
     }
 
+    @Test func aTerminalCanRunTheFileAsALine() throws {
+        #expect(TerminalCommand.line(running: URL(filePath: "/a b/it's.command")) == "/bin/sh '/a b/it'\\''s.command'")
+    }
+
     @Test func problemsStayOnTheScreen() throws {
         let folder = try folder("x")
         #expect(try run(account("work"), in: folder).output.contains("isn't installed"))

@@ -180,7 +180,9 @@ Some links name a folder to work in. The user can open it in a terminal, with th
 - **Terminal link:** `ai-account-switch://terminal/<account ID>/<real link>` opens the terminal without asking. Without a usable folder or a chosen terminal, the app says so and opens nothing.
 - **Safety:** any web page can open these links. The terminal therefore gets only the folder, never another part of the link, such as a message.
 
-The terminal runs a `.command` file, so no permission to control it is needed. The file is in the user's temporary folder, only the user can read it, and it deletes itself when it runs. It holds the folder and never the link. It starts the user's shell, because only that knows where the program is. After the shell's settings have loaded, it sets the account's code folder, or removes the variable for the default folder. It also removes the variables that would sign the program in to another account.
+The terminal runs a `.command` file, so no permission to control it is needed. Ghostty asks the user about each such file, and this can't be turned off. The app therefore opens Ghostty's window through its scripting, and macOS asks once for permission. Without the permission, or with a Ghostty before 1.3.0, it opens the file.
+
+The file is in the user's temporary folder, only the user can read it, and it deletes itself when it runs. It holds the folder and never the link. It starts the user's shell, because only that knows where the program is. After the shell's settings have loaded, it sets the account's code folder, or removes the variable for the default folder. It also removes the variables that would sign the program in to another account.
 
 ### Delivering
 
@@ -450,9 +452,10 @@ Test:
 
 Built, and tested with invented accounts:
 
-- [x] Terminal, iTerm and Ghostty run the file in the right folder, with the account's code folder. A stand-in took the place of `claude` and `codex`.
-- [ ] Hold Option while FavDir opens a link, and the chooser appears.
-- [ ] The real `claude` and `codex` start with the chosen account and stay signed in.
+- [x] Terminal, iTerm and Ghostty run the file with the account's code folder. A stand-in took the place of `claude` and `codex`.
+- [x] A link from FavDir opened the chosen account in Ghostty, in the right folder.
+- [ ] Ghostty opens through its scripting, without its own question, also when it wasn't running.
+- [ ] The real `claude` and `codex` stay signed in with each account.
 
 ## Open points
 

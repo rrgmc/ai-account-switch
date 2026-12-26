@@ -32,7 +32,8 @@ struct AppEnvironment {
         return AppEnvironment(
             catalog: catalog, runtime: runtime, defaultApps: systemDefaultApps(catalog),
             copies: AppCopies(catalog: catalog, setIcon: IconPainter.set(_:original:copy:)),
-            loginItem: SystemLoginItem(), terminals: SystemTerminals(), folder: realFolder, isDemo: false)
+            loginItem: SystemLoginItem(), terminals: SystemTerminals(mayAskForPermission: true),
+            folder: realFolder, isDemo: false)
     }
 
     private static func systemDefaultApps(_ catalog: AppCatalog) -> [String: any DefaultAppSystem] {
@@ -90,6 +91,6 @@ struct AppEnvironment {
         let defaultApps = options.usesRealDefaultApp ? systemDefaultApps(catalog) : InventedDefaultApps.all(catalog)
         return AppEnvironment(
             catalog: catalog, runtime: runtime, defaultApps: defaultApps, copies: copies, loginItem: InventedLoginItem(),
-            terminals: options.opensTerminals ? SystemTerminals() : InventedTerminals(), folder: options.folder, isDemo: true)
+            terminals: options.opensTerminals ? SystemTerminals(mayAskForPermission: false) : InventedTerminals(), folder: options.folder, isDemo: true)
     }
 }

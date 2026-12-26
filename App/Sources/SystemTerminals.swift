@@ -1,14 +1,18 @@
 import AccountSwitchCore
 import AppKit
 
-/// Opens the real terminals. They run a `.command` file that they are asked to open, so this needs no
-/// permission to control them.
+/// Opens the real terminals. They run a `.command` file that they are asked to open, which needs no
+/// permission to control them. Ghostty asks about each such file, so its scripting comes first.
 @MainActor
 final class SystemTerminals: TerminalSystem {
     /// Holds the files that the terminals run. macOS cleans the temporary folder, and only the user can read it.
     private let folder: URL
 
-    init(folder: URL = URL.temporaryDirectory.appending(path: "AI Account Switch Terminal", directoryHint: .isDirectory)) {
+    private let mayAskForPermission: Bool
+
+    /// Without `mayAskForPermission`, macOS never asks the user whether we may control Ghostty.
+    init(mayAskForPermission: Bool, folder: URL = URL.temporaryDirectory.appending(path: "AI Account Switch Terminal", directoryHint: .isDirectory)) {
+        self.mayAskForPermission = mayAskForPermission
         self.folder = folder
     }
 
@@ -29,6 +33,11 @@ final class SystemTerminals: TerminalSystem {
     func run(_ command: TerminalCommand, in terminal: TerminalApp) async throws(TerminalFailure) {
         guard let app = app(terminal) else { throw .notOpened(Int(fnfErr)) }
         let file = try command.write(to: folder)
+        if terminal.bundleID == GhosttyScripting.bundleID {
+            let ghostty = GhosttyScripting(app: app, mayAskForPermission: mayAskForPermission)
+            if await ghostty.openWindow(running: TerminalCommand.line(running: file), in: command.folderPath) { return }
+            Log.write("Ghostty gets a file to open")
+        }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.addsToRecentItems = false
         do {

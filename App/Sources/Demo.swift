@@ -172,7 +172,7 @@ final class InventedDefaultApps: DefaultAppSystem {
 /// Terminals that open nothing. The folders and the keyboard are the real ones.
 @MainActor
 final class InventedTerminals: TerminalSystem {
-    private let system = SystemTerminals()
+    private let system = SystemTerminals(mayAskForPermission: false)
     func isInstalled(_ terminal: TerminalApp) -> Bool { true }
     func isFolder(_ path: String) -> Bool { system.isFolder(path) }
     var isChoiceKeyDown: Bool { system.isChoiceKeyDown }
