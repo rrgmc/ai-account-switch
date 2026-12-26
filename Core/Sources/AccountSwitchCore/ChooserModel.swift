@@ -16,11 +16,15 @@ public final class ChooserModel {
 
     public enum Key: Equatable, Sendable {
         case up, down, accept, cancel
+        /// Opens the highlighted account in the terminal.
+        case terminal
         case number(Int)
     }
 
     public enum Answer: Equatable, Sendable {
         case account(AccountID)
+        /// Open the link's folder in the terminal, with this account.
+        case terminal(AccountID)
         case cancel
     }
 
@@ -39,7 +43,12 @@ public final class ChooserModel {
     /// How many other links wait for an answer.
     public var waiting = 0
 
+    /// The terminal that each account can open the link's folder in. Nil when there is no choice.
+    public let terminalName: String?
+
     private let isLink: Bool
+    /// The terminal that the link itself asks for.
+    private let onlyTerminal: String?
     private let appNames: [String: String]
     private var preselection: Preselection?
 
@@ -47,10 +56,13 @@ public final class ChooserModel {
     @ObservationIgnored private var onAnswer: ((Answer) -> Void)?
 
     public init(
-        question: Question, accounts: [Account], open: Set<AccountID>, catalog: AppCatalog, onAnswer: @escaping (Answer) -> Void
+        question: Question, accounts: [Account], open: Set<AccountID>, catalog: AppCatalog,
+        terminal: String? = nil, onAnswer: @escaping (Answer) -> Void
     ) {
         title = question.kind?.purpose ?? "Open an account"
         isLink = question.kind != nil
+        terminalName = question.terminal == .offered ? terminal : nil
+        onlyTerminal = question.terminal == .only ? terminal : nil
         notice = question.notice.map { notice in
             switch notice {
             case .unknownAccount:
@@ -82,6 +94,7 @@ public final class ChooserModel {
     public func shown(at time: ContinuousClock.Instant = .now) { shownAt = time }
 
     public func state(of row: Row) -> String {
+        if let onlyTerminal { return "Opens in \(onlyTerminal)" }
         if row.isOpen { return "Open" }
         return isLink ? "Closed, opens first" : "Closed"
     }
@@ -116,6 +129,13 @@ public final class ChooserModel {
         }
     }
 
+    /// A saved answer always means the app, so the terminal can't be chosen together with it.
+    public var canOpenTerminal: Bool { terminalName != nil && !remembers }
+
+    public func openTerminal(_ row: Row) {
+        if canOpenTerminal { answer(.terminal(row.id)) }
+    }
+
     public func acceptsKeys(at time: ContinuousClock.Instant = .now) -> Bool {
         shownAt.map { time >= $0 + Self.quietTime } ?? false
     }
@@ -133,6 +153,7 @@ public final class ChooserModel {
         case .up: move(by: -1)
         case .down: move(by: 1)
         case .accept: if let highlighted { answer(.account(highlighted)) }
+        case .terminal: if canOpenTerminal, let highlighted { answer(.terminal(highlighted)) }
         case .cancel: answer(.cancel)
         case .number(let number):
             if rows.indices.contains(number - 1) { answer(.account(rows[number - 1].id)) }

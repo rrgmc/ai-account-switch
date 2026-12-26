@@ -50,6 +50,7 @@ public final class LinkCoordinator {
     @ObservationIgnored private let sessions: any SessionFinding
     @ObservationIgnored private let opener: AccountOpener
     @ObservationIgnored private let corrector: StartCorrector
+    @ObservationIgnored private let terminals: Terminals?
     @ObservationIgnored private let log: (String) -> Void
     @ObservationIgnored public weak var presenter: (any LinkPresenter)?
 
@@ -76,6 +77,8 @@ public final class LinkCoordinator {
         /// Names the link in the log and in the last result.
         let label: String
         var clues = LinkClues()
+        /// The folder that the link names, when it exists.
+        var folder: LinkFolder?
         /// What the links are called for which the user saved a rule with this link.
         var savedRule: String?
 
@@ -90,13 +93,14 @@ public final class LinkCoordinator {
 
     public init(
         directory: AccountDirectory, runtime: any AccountRuntime, opener: AccountOpener, corrector: StartCorrector,
-        sessions: any SessionFinding = SessionFolders(), log: @escaping (String) -> Void
+        sessions: any SessionFinding = SessionFolders(), terminals: Terminals? = nil, log: @escaping (String) -> Void
     ) {
         self.directory = directory
         self.runtime = runtime
         self.opener = opener
         self.corrector = corrector
         self.sessions = sessions
+        self.terminals = terminals
         self.log = log
     }
 
@@ -114,16 +118,22 @@ public final class LinkCoordinator {
         }
         directory.refresh()
         let accountLink = AccountLink(link)
-        let app = directory.catalog.app(for: accountLink?.realLink ?? link)?.id
+        let supported = directory.catalog.app(for: accountLink?.realLink ?? link), app = supported?.id
+        // Without a terminal, nobody needs the folder.
+        let folder = terminals.flatMap { terminals in
+            terminals.chosen == nil ? nil : supported?.folder(in: accountLink?.realLink ?? link)
+                .flatMap { terminals.system.isFolder($0.path) ? $0 : nil }
+        }
         let clues = LinkClues(
             beforeBrowser: app.flatMap(directory.accountBeforeBrowser(app:)), usedLast: app.flatMap { directory.lastUsed[$0] },
-            isFromOtherApp: runtime.isOtherAppInFront)
+            isFromOtherApp: runtime.isOtherAppInFront, hasFolder: folder != nil,
+            wantsChoice: folder != nil && terminals?.system.isChoiceKeyDown == true)
         if let accountLink {
             let label = accountLink.realLink.map(label) ?? "account link"
             log("Received an account link: \(label)")
-            handle(Job(id: entry.id, source: .accountLink(accountLink), label: label, clues: clues))
+            handle(Job(id: entry.id, source: .accountLink(accountLink), label: label, clues: clues, folder: folder))
         } else if directory.catalog.app(for: link) != nil {
-            let job = Job(id: entry.id, source: .plainLink(link), label: label(link), clues: clues)
+            let job = Job(id: entry.id, source: .plainLink(link), label: label(link), clues: clues, folder: folder)
             log("Received a link: \(job.label)")
             guard let session = Decision.sessionToFind(for: link, in: context(job)) else { return handle(job) }
             Task { await handle(job, withAccountsOf: session) }
@@ -173,7 +183,8 @@ public final class LinkCoordinator {
         return DecisionContext(
             catalog: directory.catalog, accounts: directory.accounts, open: Set(directory.openAccounts.keys),
             rules: directory.settings.value.rules, defaultAccounts: directory.markedDefaults, clues: job.clues,
-            hasUnknownAccount: app.map { directory.appsWithUnknownAccount.contains($0.id) } ?? false)
+            hasUnknownAccount: app.map { directory.appsWithUnknownAccount.contains($0.id) } ?? false,
+            hasTerminal: terminals?.chosen != nil)
     }
 
     private func decide(_ job: Job) -> Decision {
@@ -215,6 +226,7 @@ public final class LinkCoordinator {
     private func carryOut(_ decision: Decision, for job: Job) {
         switch decision {
         case .show(let account), .send(let account), .openThenSend(let account): deliver(job, to: account)
+        case .openTerminal(let account): openTerminal(job, with: account)
         case .refuse(let refusal): finishRefused(job, refusal)
         case .ask: break
         }
@@ -231,7 +243,7 @@ public final class LinkCoordinator {
             }
             let model = ChooserModel(
                 question: question, accounts: directory.accounts, open: Set(directory.openAccounts.keys),
-                catalog: directory.catalog
+                catalog: directory.catalog, terminal: terminals?.chosen?.name
             ) { [weak self] answer in
                 self?.answered(answer, for: job, question)
             }
@@ -258,7 +270,9 @@ public final class LinkCoordinator {
                     job.savedRule = app.name(of: group).inSentence
                 }
             }
-            deliver(job, to: account)
+            if question.terminal == .only { openTerminal(job, with: account) } else { deliver(job, to: account) }
+        case .terminal(let account):
+            openTerminal(job, with: account)
         case .cancel:
             finish(job, "cancelled")
         }
@@ -299,6 +313,34 @@ public final class LinkCoordinator {
             guard !isStopped else { return }
             report(error, title: "\(account.name) didn't get the link", account: account, for: job)
             finish(job, "not delivered to", account)
+        }
+    }
+
+    /// Opens the folder of the link, and nothing else of it, with the account's command-line program.
+    private func openTerminal(_ job: Job, with id: AccountID) {
+        guard let account = directory.account(id), let app = directory.catalog.app(id: account.app) else {
+            return finish(job, "account not found")
+        }
+        guard let terminals, let terminal = terminals.chosen else { return finishRefused(job, .noTerminal) }
+        guard let folder = job.folder else { return finishRefused(job, .noFolder) }
+        let command = TerminalCommand(account: account, app: app, folder: folder, catalog: directory.catalog)
+        Task {
+            do throws(TerminalFailure) {
+                // The user can take a while to answer.
+                guard terminals.system.isFolder(folder.path) else { throw .folderMissing }
+                try await terminals.system.run(command, in: terminal)
+                if let current = directory.current(account) { directory.gotLink(current.id) }
+                presenter?.show(message: LinkMessage(
+                    id: .link(job.id), title: "Opened \(account.name) in \(terminal.name)", lifetime: .brief))
+                finish(job, "opened in \(terminal.name) with", account)
+            } catch {
+                guard !isStopped else { return }
+                presenter?.show(message: LinkMessage(
+                    id: .link(job.id), title: "\(account.name) didn't open in \(terminal.name)",
+                    detail: error.explanation(terminal: terminal.name), lifetime: .untilClosed))
+                log("Failed: \(error)")
+                finish(job, "not opened in \(terminal.name) with", account)
+            }
         }
     }
 
@@ -389,6 +431,16 @@ extension DeliveryFailure {
     }
 }
 
+extension TerminalFailure {
+    func explanation(terminal: String) -> String {
+        switch self {
+        case .folderMissing: "The folder in the link isn't there any more."
+        case .notWritten: "The file that starts the program couldn't be written."
+        case .notOpened(let code): "macOS didn't open \(terminal) (error \(code))."
+        }
+    }
+}
+
 extension Refusal {
     func explanation(app: String) -> (title: String, detail: String) {
         switch self {
@@ -398,6 +450,10 @@ extension Refusal {
             ("This link was refused", "It isn't a link of a supported app.")
         case .noAccounts:
             ("No account is known yet", "Open \(app) once, so that its account is found.")
+        case .noTerminal:
+            ("No terminal is chosen", "Choose one in Settings, General. Then open the link again.")
+        case .noFolder:
+            ("This link can't open in a terminal", "It has no folder, or the folder isn't on this Mac.")
         }
     }
 }
