@@ -19,6 +19,7 @@ struct GeneralPage: View {
             Section {
                 ForEach(settings.usedControls, id: \.app.id) { ControlSetting(control: $0) }
             }
+            Section { TerminalSetting(terminals: settings.terminals) }
             Section { UpdateSetting(updates: settings.updates) }
             Section {
                 LabeledContent("First-run setup") { Button("Show again", action: showSetup) }
@@ -96,6 +97,27 @@ struct ControlSetting: View {
             "AI Account Switch needs this to give your accounts their links. It uses it for nothing else. "
                 + "When you click Allow, macOS asks you."
         case .noOpenAccount: "Open an account first. macOS answers only while \(control.app.name) is running."
+        }
+    }
+}
+
+/// The terminal for links with a folder.
+struct TerminalSetting: View {
+    let terminals: Terminals
+
+    var body: some View {
+        Picker(selection: Binding(
+            get: { terminals.chosen?.id },
+            set: { id in terminals.choose(terminals.installed.first { $0.id == id }) })
+        ) {
+            Text("None").tag(String?.none)
+            ForEach(terminals.installed) { Text($0.name).tag(String?.some($0.id)) }
+        } label: {
+            Text("Terminal for links with a folder")
+            Text(
+                "When you choose the account for such a link, you can also open its folder in this terminal, with "
+                    + "claude or codex. Hold Option (⌥) while you open the link, and you can always choose.")
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

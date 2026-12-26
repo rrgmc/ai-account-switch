@@ -37,6 +37,12 @@ public struct SupportedApp: Sendable, Hashable {
     public var sessionStore = SessionStore.runningProcesses(folder: "sessions")
     /// What the app calls a session.
     public var sessionNoun = "session"
+    /// The links that can name a folder to work in.
+    public var folderPatterns: [FolderPattern] = []
+    /// The app's program for the terminal, which uses the same code folder.
+    public var command = ""
+    /// Variables that sign that program in to another account than the one of the code folder.
+    public var signInVariables: [String] = []
     /// What each of the two folders keeps, for the user.
     public var folderContents: String
 }
@@ -96,6 +102,11 @@ extension SupportedApp {
                 host: "claude.ai", path: "/code", place: .path, field: "bridgeSessionId",
                 prefixes: ["session_", "cse_"]),
             SessionPattern(host: "resume", place: .query("session"), field: "sessionId"),
+        ],
+        folderPatterns: [FolderPattern(host: "code", path: "/new", entry: "folder", remotePrefix: "ssh_")],
+        command: "claude",
+        signInVariables: [
+            "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_SECURESTORAGE_CONFIG_DIR",
         ],
         folderContents:
             "The app folder keeps the sign-in and the connectors. The code folder keeps the Claude Code sessions."
@@ -157,6 +168,11 @@ extension SupportedApp {
         ],
         sessionStore: .fileNames(folders: ["sessions", "archived_sessions"], prefix: "rollout-"),
         sessionNoun: "chat",
+        folderPatterns: [
+            FolderPattern(host: "threads", path: "/new", entry: "path"), FolderPattern(host: "new", entry: "path"),
+        ],
+        command: "codex",
+        signInVariables: ["CODEX_API_KEY", "CODEX_ACCESS_TOKEN"],
         folderContents:
             "The app folder keeps the browser sessions. The code folder keeps the sign-in, the settings and the chats."
     )

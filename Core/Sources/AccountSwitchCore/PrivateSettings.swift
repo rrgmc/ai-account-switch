@@ -17,6 +17,8 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
     /// The copies that we made, by account ID.
     public var copies: [String: OwnCopy] = [:]
     public var updates = UpdateSettings()
+    /// The ID of the terminal for links with a folder. Nil when the user wants none.
+    public var terminal: String?
     /// The user has seen the setup, or closed it.
     public var isSetUp = false
 
@@ -24,7 +26,7 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case appPaths = "app_paths"
-        case colors, rules, copies, updates
+        case colors, rules, copies, updates, terminal
         case links = "received_links"
         case defaultAccounts = "default_accounts"
         case isSetUp = "set_up"
@@ -58,6 +60,7 @@ public struct PrivateSettings: Codable, Equatable, Sendable {
         let saved = try? values.decodeIfPresent([String: Readable<OwnCopy>].self, forKey: .copies)
         copies = (saved ?? [:]).compactMapValues(\.value)
         updates = (try? values.decodeIfPresent(UpdateSettings.self, forKey: .updates)) ?? UpdateSettings()
+        terminal = try? values.decodeIfPresent(String.self, forKey: .terminal)
         isSetUp = (try? values.decodeIfPresent(Bool.self, forKey: .isSetUp)) ?? false
     }
 }

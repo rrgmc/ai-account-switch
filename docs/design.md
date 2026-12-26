@@ -91,9 +91,10 @@ Other programs can find the accounts in `~/Library/Application Support/AI Accoun
 ```text
 ai-account-switch://open/<account ID>
 ai-account-switch://open/<account ID>/<real link>
+ai-account-switch://terminal/<account ID>/<real link>
 ```
 
-For example:
+The last form opens [a terminal](#terminals). For example:
 
 ```text
 ai-account-switch://open/work/claude://claude.ai/epitaxy/local_1a-2b
@@ -168,6 +169,21 @@ The first guess is wrong when the user looks at another account and then goes ba
 
 This decision is a function without side effects. Its input is the link's group, the accounts, which are open, the saved rules and the account to preselect. Its output is send, open then send, ask, or refuse.
 
+### Terminals
+
+Some links name a folder to work in. The user can open it in a terminal, with the account's command-line program, in place of the desktop app. Agreed on 26 December 2026:
+
+- **Setting:** the General page offers "None", which is the default, and the installed ones of Terminal, iTerm and Ghostty. With "None", nothing here applies.
+- **Which links:** `claude://code/new` with `folder`, and `codex://threads/new` and `codex://new` with `path`. The link must name exactly one absolute path, and the folder must exist on this Mac. No other link offers a terminal.
+- **Chooser:** each account has a button for the terminal. A click on the account itself opens the desktop app. The T key opens the highlighted account in the terminal. The buttons are off while "Remember for…" is checked, because a rule always means the desktop app.
+- **Option key:** when the user holds it while the link arrives, the chooser always appears, also with one account, a saved rule or an account link. Without it, links go where they went before.
+- **Terminal link:** `ai-account-switch://terminal/<account ID>/<real link>` opens the terminal without asking. Without a usable folder or a chosen terminal, the app says so and opens nothing.
+- **Safety:** any web page can open these links. The terminal therefore gets only the folder, never another part of the link, such as a message.
+
+The terminal runs a `.command` file, so no permission to control it is needed. Ghostty asks the user about each such file, and this can't be turned off. The app therefore opens Ghostty's window through its scripting, and macOS asks once for permission. Without the permission, or with a Ghostty before 1.3.0, it opens the file.
+
+The file is in the user's temporary folder, only the user can read it, and it deletes itself when it runs. It holds the folder and never the link. It starts the user's shell, because only that knows where the program is. After the shell's settings have loaded, it sets the account's code folder, or removes the variable for the default folder. It also removes the variables that would sign the program in to another account.
+
 ### Delivering
 
 - Send the link to the chosen process only, as an "open URL" Apple Event. Then bring that account forward.
@@ -178,7 +194,7 @@ This decision is a function without side effects. Its input is the link's group,
 
 ### Privacy
 
-- Never log or show a full link. For a recognized link, log its kind, such as "chat". For any other link, log only the scheme and the host. The path can contain an ID.
+- Never log or show a full link, or the folder in it. For a recognized link, log its kind, such as "chat". For any other link, log only the scheme and the host. The path can contain an ID.
 - Keep links out of notifications, crash reports and the clipboard. The exception is "Copy account link", which copies a link without a real link inside it.
 
 ## Claude apps and the Dock
@@ -254,7 +270,7 @@ After a choice, a small message says what happened:
 
 - **Accounts:** name, ID, color, Dock icon and both folders of each account, and which one is the default for account links, with its account link, and buttons to copy that link and show the folders. The page also creates and removes accounts. Removing one moves our own copy to the Trash and never touches the folders. The page has a constant height, and the details scroll.
 - **Links:** which app receives the Claude links, and the rule of each group.
-- **General:** start at login, permission to control Claude, and check for updates. When a newer version is known, the page shows its notes and the buttons "Download…" and "Skip this version". Turning off start at login warns that Dock icons may then open the wrong account.
+- **General:** start at login, permission to control Claude, the [terminal](#terminals) for links with a folder, and check for updates. When a newer version is known, the page shows its notes and the buttons "Download…" and "Skip this version". Turning off start at login warns that Dock icons may then open the wrong account.
 
 ### First-run setup
 
@@ -431,6 +447,16 @@ Test:
 - [ ] A link to an existing chat finds its account. This checks the names of the chat files.
 - [ ] A start from the Dock is corrected, also while the default account is open. ChatGPT might hand such a start over to the open default account and quit, and then we see nothing to correct.
 - [ ] ChatGPT updates itself while an account is open, and the account comes back with its folders and icon.
+
+### 5. Terminals
+
+Built, and tested with invented accounts:
+
+- [x] Terminal, iTerm and Ghostty run the file with the account's code folder. A stand-in took the place of `claude` and `codex`.
+- [x] A link from FavDir opened the chosen account in Ghostty, in the right folder.
+- [x] Ghostty opens through its scripting, without its own question, when it wasn't running.
+- [ ] The same while Ghostty is already open.
+- [ ] The real `claude` and `codex` stay signed in with each account.
 
 ## Open points
 

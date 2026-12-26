@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var presenter: WindowPresenter?
     private var statusItem: StatusItemController?
     private var receivers: [LinkReceiver] = []
+    private var terminals: Terminals?
     private var settings: SettingsWindowController?
     private var environment: AppEnvironment?
     private var opener: AccountOpener?
@@ -52,8 +53,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let manager = AccountManager(
             directory: directory, runtime: environment.runtime, copies: environment.copies, opener: opener,
             log: Log.write)
+        let terminals = Terminals(system: environment.terminals, settings: directory.settings, log: Log.write)
         let coordinator = LinkCoordinator(
-            directory: directory, runtime: environment.runtime, opener: opener, corrector: corrector, log: Log.write)
+            directory: directory, runtime: environment.runtime, opener: opener, corrector: corrector,
+            terminals: terminals, log: Log.write)
         let presenter = WindowPresenter(
             directory: directory, isDemo: environment.isDemo, automaticChoice: options.demo?.choice)
         coordinator.presenter = presenter
@@ -75,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.opener = opener
         self.corrector = corrector
         self.manager = manager
+        self.terminals = terminals
 
         NSAppleEventManager.shared().setEventHandler(
             self, andSelector: #selector(receive(_:reply:)),
@@ -92,7 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard let environment, let directory, let coordinator, let corrector, let manager else { return }
+        guard let environment, let directory, let coordinator, let corrector, let manager, let terminals
+        else { return }
         if let folder = options?.demo?.renderFolder {
             Task {
                 do {
@@ -116,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             controls: environment.catalog.apps.map {
                 ControlAccess(app: $0, directory: directory, runtime: environment.runtime)
             },
-            updates: updates)
+            terminals: terminals, updates: updates)
         let links = LinksOverview(directory: directory, receivers: receivers)
         let setup = SetupWindowController(directory: directory, links: links, general: general, isDemo: isDemo)
         let settings = SettingsWindowController(

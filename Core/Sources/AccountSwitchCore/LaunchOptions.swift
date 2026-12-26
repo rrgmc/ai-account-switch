@@ -18,6 +18,8 @@ public struct LaunchOptions: Equatable, Sendable {
         public var settingsPage: SettingsPage?
         /// Give each closed account a copy of the target, to test starts from the Dock.
         public var makesCopies = false
+        /// Open real terminals, with a harmless program in place of the real ones.
+        public var opensTerminals = false
         /// Show the first-run setup.
         public var showsSetup = false
         /// A manifest on this Mac, to test the look for a newer version. Without it, the demo never looks.
@@ -56,7 +58,7 @@ public struct LaunchOptions: Equatable, Sendable {
         let choice = try value(of: "--demo-choose")
         let page = try value(of: "--demo-settings")
         let updates = try value(of: "--demo-updates")
-        let flags = ["--demo-default-app", "--demo-copies", "--demo-setup"].filter(arguments.contains)
+        let flags = ["--demo-default-app", "--demo-copies", "--demo-setup", "--demo-terminal"].filter(arguments.contains)
 
         guard arguments.contains("--demo") || (demoByDefault && !arguments.contains("--live")) else {
             guard folder == nil, targets.isEmpty, render == nil, choice == nil, page == nil, updates == nil, flags.isEmpty else {
@@ -74,7 +76,8 @@ public struct LaunchOptions: Equatable, Sendable {
                 guard let page = SettingsPage(rawValue: name) else { throw Problem.unknownPage(name) }
                 return page
             },
-            makesCopies: flags.contains("--demo-copies"), showsSetup: flags.contains("--demo-setup"),
+            makesCopies: flags.contains("--demo-copies"), opensTerminals: flags.contains("--demo-terminal"),
+            showsSetup: flags.contains("--demo-setup"),
             updateManifest: try updates.map { text in
                 guard let url = URL(string: text), url.scheme == "http", url.host() == "localhost" else {
                     throw Problem.manifestNotOnThisMac

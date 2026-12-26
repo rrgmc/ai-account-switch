@@ -16,6 +16,15 @@ public struct Preselection: Sendable, Equatable {
     }
 }
 
+/// What a terminal has to do with a question.
+public enum TerminalUse: Sendable, Equatable {
+    case none
+    /// The user can open the link's folder in a terminal in place of the app.
+    case offered
+    /// The link is for a terminal.
+    case only
+}
+
 /// What the chooser asks.
 public struct Question: Sendable, Equatable {
     /// Something that the user should know first.
@@ -36,16 +45,18 @@ public struct Question: Sendable, Equatable {
     public var notice: Notice?
     /// The user can save the answer as the rule of the link's group.
     public var canRemember: Bool
+    public var terminal: TerminalUse
 
     public init(
         kind: LinkKind?, accounts: [AccountID], preselection: Preselection? = nil, notice: Notice? = nil,
-        canRemember: Bool = false
+        canRemember: Bool = false, terminal: TerminalUse = .none
     ) {
         self.kind = kind
         self.accounts = accounts
         self.preselection = preselection
         self.notice = notice
         self.canRemember = canRemember
+        self.terminal = terminal
     }
 }
 
@@ -53,6 +64,10 @@ public enum Refusal: Sendable, Equatable {
     case notAnAccountLink
     case unsupportedLink
     case noAccounts
+    /// The link is for a terminal, and the user chose none.
+    case noTerminal
+    /// The link is for a terminal, and has no folder that exists.
+    case noFolder
 }
 
 /// What to do with a link.
@@ -61,6 +76,8 @@ public enum Decision: Sendable, Equatable {
     case show(AccountID)
     case send(AccountID)
     case openThenSend(AccountID)
+    /// Open the link's folder in a terminal, with the account's command-line program.
+    case openTerminal(AccountID)
     case ask(Question)
     case refuse(Refusal)
 }
@@ -74,15 +91,21 @@ public struct LinkClues: Sendable, Equatable {
     public var usedLast: AccountID?
     /// The link was probably opened in an app that is no browser.
     public var isFromOtherApp: Bool
+    /// The link names a folder that exists.
+    public var hasFolder: Bool
+    /// The user held the key that asks where to open the link.
+    public var wantsChoice: Bool
 
     public init(
         withSession: Set<AccountID> = [], beforeBrowser: AccountID? = nil, usedLast: AccountID? = nil,
-        isFromOtherApp: Bool = false
+        isFromOtherApp: Bool = false, hasFolder: Bool = false, wantsChoice: Bool = false
     ) {
         self.withSession = withSession
         self.beforeBrowser = beforeBrowser
         self.usedLast = usedLast
         self.isFromOtherApp = isFromOtherApp
+        self.hasFolder = hasFolder
+        self.wantsChoice = wantsChoice
     }
 }
 
@@ -97,10 +120,13 @@ public struct DecisionContext: Sendable {
     public var clues: LinkClues
     /// The link's app has a running process whose account we can't tell.
     public var hasUnknownAccount: Bool
+    /// The user chose a terminal.
+    public var hasTerminal: Bool
 
     public init(
         catalog: AppCatalog, accounts: [Account], open: Set<AccountID>, rules: LinkRules = LinkRules(),
-        defaultAccounts: [String: AccountID] = [:], clues: LinkClues = LinkClues(), hasUnknownAccount: Bool = false
+        defaultAccounts: [String: AccountID] = [:], clues: LinkClues = LinkClues(), hasUnknownAccount: Bool = false,
+        hasTerminal: Bool = false
     ) {
         self.catalog = catalog
         self.accounts = accounts
@@ -109,7 +135,12 @@ public struct DecisionContext: Sendable {
         self.defaultAccounts = defaultAccounts
         self.clues = clues
         self.hasUnknownAccount = hasUnknownAccount
+        self.hasTerminal = hasTerminal
     }
+
+    fileprivate var offersTerminal: Bool { hasTerminal && clues.hasFolder }
+    /// The key does nothing when there is no terminal to choose.
+    fileprivate var asksForChoice: Bool { offersTerminal && clues.wantsChoice }
 
     fileprivate func deliver(to id: AccountID) -> Decision {
         open.contains(id) ? .send(id) : .openThenSend(id)
@@ -136,6 +167,7 @@ extension Decision {
         }
 
         guard let realLink = link.realLink else {
+            guard link.place == .app else { return .refuse(.noFolder) }
             if let named { return .show(named.id) }
             guard !usable.isEmpty else { return .refuse(.noAccounts) }
             return .ask(Question(kind: nil, accounts: usable.map(\.id), notice: .unknownAccount))
@@ -145,16 +177,23 @@ extension Decision {
         let kind = app.kind(of: realLink)
         let choices = context.accounts(of: app)
         guard !choices.isEmpty else { return .refuse(.noAccounts) }
+        var terminal = context.offersTerminal ? TerminalUse.offered : .none
+        if link.place == .terminal {
+            guard context.hasTerminal else { return .refuse(.noTerminal) }
+            guard context.clues.hasFolder else { return .refuse(.noFolder) }
+            terminal = .only
+        }
         guard let named else {
-            return .ask(Question(kind: kind, accounts: choices, notice: .unknownAccount))
+            return .ask(Question(kind: kind, accounts: choices, notice: .unknownAccount, terminal: terminal))
         }
         guard named.app == app.id else {
-            return .ask(Question(kind: kind, accounts: choices, notice: .otherApp(named: named.id)))
+            return .ask(Question(kind: kind, accounts: choices, notice: .otherApp(named: named.id), terminal: terminal))
         }
-        if kind.group.alwaysAsks {
+        if kind.group.alwaysAsks || context.asksForChoice {
             let preselection = Preselection(account: named.id, reason: .namedByLink)
-            return .ask(Question(kind: kind, accounts: choices, preselection: preselection))
+            return .ask(Question(kind: kind, accounts: choices, preselection: preselection, terminal: terminal))
         }
+        if link.place == .terminal { return .openTerminal(named.id) }
         return context.deliver(to: named.id)
     }
 
@@ -167,13 +206,16 @@ extension Decision {
         let kind = app.kind(of: link)
         var question = Question(
             kind: kind, accounts: choices, preselection: preselection(kind.group, choices, context.clues),
-            notice: context.hasUnknownAccount ? .unrecognizedApp : nil)
+            notice: context.hasUnknownAccount ? .unrecognizedApp : nil,
+            terminal: context.offersTerminal ? .offered : .none)
 
         // 1. An app that we can't recognize could be a second account.
-        if choices.count == 1, !context.hasUnknownAccount { return context.deliver(to: first) }
+        if choices.count == 1, !context.hasUnknownAccount, !context.asksForChoice { return context.deliver(to: first) }
         // 2.
         if kind.group.alwaysAsks { return .ask(question) }
         question.canRemember = true
+        // The user holds the key to choose, whatever is saved.
+        if context.asksForChoice { return .ask(question) }
         // 3.
         switch context.rules[app.id, kind.group] {
         case .account(let id):

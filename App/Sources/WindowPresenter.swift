@@ -69,8 +69,13 @@ final class WindowPresenter: LinkPresenter {
         case 36, 76: key = .accept
         case 53: key = .cancel
         default:
-            guard let number = event.charactersIgnoringModifiers.flatMap(Int.init) else { return false }
-            key = .number(number)
+            let characters = event.charactersIgnoringModifiers
+            if characters?.lowercased() == "t", chooser.terminalName != nil {
+                key = .terminal
+            } else {
+                guard let number = characters.flatMap(Int.init) else { return false }
+                key = .number(number)
+            }
         }
         // A key that is held down since before the window appeared must not answer.
         if event.isARepeat, key != .up, key != .down { return true }
