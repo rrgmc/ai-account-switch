@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-26
+
+### Added
+
+- Links with a folder can open in Terminal, iTerm or Ghostty, with the `claude` or `codex` command of the account that you choose. Choose the terminal on the General page of the settings, and then hold Option (⌥) while you open such a link. Account links with `terminal` in place of `open` go straight to the terminal. For Ghostty, macOS asks once for permission to control it.
+
 ## [1.2.1] - 2026-12-24
 
 ### Fixed
