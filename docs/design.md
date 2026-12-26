@@ -454,7 +454,8 @@ Built, and tested with invented accounts:
 
 - [x] Terminal, iTerm and Ghostty run the file with the account's code folder. A stand-in took the place of `claude` and `codex`.
 - [x] A link from FavDir opened the chosen account in Ghostty, in the right folder.
-- [ ] Ghostty opens through its scripting, without its own question, also when it wasn't running.
+- [x] Ghostty opens through its scripting, without its own question, when it wasn't running.
+- [ ] The same while Ghostty is already open.
 - [ ] The real `claude` and `codex` stay signed in with each account.
 
 ## Open points

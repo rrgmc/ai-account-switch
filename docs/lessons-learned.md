@@ -159,7 +159,7 @@ Juggler also routes `codex://` links for the ChatGPT app. Keep the scheme and th
 - An alias or a variable in the shell's settings can choose another account. Set the variables after those settings have loaded, and start the program from `sh`, which doesn't know the alias. (Tested)
 - An app opened from the Dock doesn't know the user's `PATH`. Start the user's shell with `-l -i` to get it. `csh` and `tcsh` accept `-l` only alone. (Tested)
 - Terminal, iTerm and Ghostty run a `.command` file that `NSWorkspace` opens with them, without a permission to control them. (Tested) Ghostty first asks whether it may execute the file, each time. (Tested) Its author says that this [can't be turned off](https://github.com/ghostty-org/ghostty/discussions/10203). Tabby doesn't declare that it opens such files.
-- Ghostty 1.3.0 and later has [scripting](https://ghostty.org/docs/features/applescript). `new window` takes a command and a folder, and macOS asks once for permission. (Reported)
+- Ghostty 1.3.0 and later has [scripting](https://ghostty.org/docs/features/applescript). `new window` takes a command and a folder, and Ghostty doesn't ask about the command. (Tested) macOS asks once for permission. (Reported)
 
 ## Designing the link chooser
 
