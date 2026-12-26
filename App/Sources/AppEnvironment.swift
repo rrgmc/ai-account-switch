@@ -12,6 +12,7 @@ struct AppEnvironment {
     let defaultApps: [String: any DefaultAppSystem]
     let copies: any CopyStore
     let loginItem: any LoginItem
+    let terminals: any TerminalSystem
     /// Holds `accounts.json` and `settings.json`.
     let folder: URL
     let isDemo: Bool
@@ -31,7 +32,7 @@ struct AppEnvironment {
         return AppEnvironment(
             catalog: catalog, runtime: runtime, defaultApps: systemDefaultApps(catalog),
             copies: AppCopies(catalog: catalog, setIcon: IconPainter.set(_:original:copy:)),
-            loginItem: SystemLoginItem(), folder: realFolder, isDemo: false)
+            loginItem: SystemLoginItem(), terminals: SystemTerminals(), folder: realFolder, isDemo: false)
     }
 
     private static func systemDefaultApps(_ catalog: AppCatalog) -> [String: any DefaultAppSystem] {
@@ -44,7 +45,7 @@ struct AppEnvironment {
     static func demo(_ options: LaunchOptions.Demo) throws -> AppEnvironment {
         let home = options.folder.appending(path: "home", directoryHint: .isDirectory).path
         let runtime: any AccountRuntime
-        let catalog: AppCatalog
+        var catalog: AppCatalog
         let copies: any CopyStore
         if !options.targets.isEmpty {
             catalog = AppCatalog(
@@ -76,10 +77,19 @@ struct AppEnvironment {
             runtime = InventedRuntime(catalog: catalog)
             copies = InventedCopies()
         }
+        if options.opensTerminals {
+            // Real terminals run a program of the demo, which only writes down how it was started.
+            let program = try DemoData.writeProgram(to: options.folder)
+            catalog = AppCatalog(apps: catalog.apps.map { app in
+                var app = app
+                app.command = program.path
+                return app
+            }, home: home)
+        }
         try DemoData.write(to: options.folder, catalog: catalog, isInvented: options.targets.isEmpty)
         let defaultApps = options.usesRealDefaultApp ? systemDefaultApps(catalog) : InventedDefaultApps.all(catalog)
         return AppEnvironment(
             catalog: catalog, runtime: runtime, defaultApps: defaultApps, copies: copies, loginItem: InventedLoginItem(),
-            folder: options.folder, isDemo: true)
+            terminals: options.opensTerminals ? SystemTerminals() : InventedTerminals(), folder: options.folder, isDemo: true)
     }
 }

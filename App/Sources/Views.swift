@@ -311,10 +311,21 @@ struct ChooserView: View {
 
             VStack(spacing: 2) {
                 ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
-                    ChooserRow(
-                        model: model, row: row, number: index + 1,
-                        icon: AccountIcon(row.account, in: directory, isDemo: isDemo))
+                    HStack(spacing: 4) {
+                        ChooserRow(
+                            model: model, row: row, number: index + 1,
+                            icon: AccountIcon(row.account, in: directory, isDemo: isDemo))
+                        if let terminal = model.terminalName {
+                            TerminalButton(model: model, row: row, terminal: terminal)
+                        }
+                    }
                 }
+            }
+
+            if let terminal = model.terminalName {
+                Text("\(Image(systemName: "apple.terminal")) or T opens the folder in \(terminal).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             if let label = model.rememberLabel {
@@ -376,6 +387,31 @@ private struct ChooserRow: View {
     private var background: AnyShapeStyle {
         if isHighlighted { return AnyShapeStyle(Color(nsColor: .selectedContentBackgroundColor)) }
         return isHovered ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear)
+    }
+}
+
+/// Opens the folder of the link in the terminal, with the account beside it.
+private struct TerminalButton: View {
+    let model: ChooserModel
+    let row: ChooserModel.Row
+    let terminal: String
+    @State private var isHovered = false
+
+    var body: some View {
+        Button { model.openTerminal(row) } label: {
+            Image(systemName: "apple.terminal")
+                .frame(width: 34)
+                .frame(maxHeight: .infinity)
+                .background(
+                    isHovered && model.canOpenTerminal ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear),
+                    in: .rect(cornerRadius: 8))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(!model.canOpenTerminal)
+        .onHover { isHovered = $0 }
+        .help(model.canOpenTerminal ? "Open in \(terminal)" : "A saved answer always opens the app.")
+        .accessibilityLabel("Open \(row.account.name) in \(terminal)")
     }
 }
 

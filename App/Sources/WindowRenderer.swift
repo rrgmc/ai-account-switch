@@ -63,6 +63,7 @@ struct WindowRenderer {
             GeneralSettings(
                 login: StartAtLogin(item: login),
                 controls: directory.catalog.apps.map { ControlAccess(app: $0, directory: directory, runtime: runtime) },
+                terminals: Terminals(system: InventedTerminals(), settings: directory.settings),
                 updates: Updates(currentVersion: "1.1.0", settings: directory.settings, log: { _ in }, check: check))
         }
     }
@@ -168,18 +169,19 @@ struct WindowRenderer {
         let accounts = sample.directory.accounts
         func question(
             _ link: String?, _ account: Int? = nil, _ reason: PreselectionReason = .usedLast,
-            notice: Question.Notice? = nil, canRemember: Bool = false
+            notice: Question.Notice? = nil, canRemember: Bool = false, terminal: TerminalUse = .none
         ) -> Question {
             let app = link.flatMap { catalog.app(for: RawLink($0)) }
             let ids = app.map(sample.directory.accounts(of:)).map { $0.map(\.id) } ?? accounts.map(\.id)
             return Question(
                 kind: link.flatMap { app?.kind(of: RawLink($0)) }, accounts: ids,
                 preselection: account.map { Preselection(account: ids[$0], reason: reason) }, notice: notice,
-                canRemember: canRemember)
+                canRemember: canRemember, terminal: terminal)
         }
         func chooser(_ question: Question, waiting: Int = 0, remembers: Bool = false) -> AnyView {
             let model = ChooserModel(
-                question: question, accounts: accounts, open: Set(sample.directory.openAccounts.keys), catalog: catalog) { _ in }
+                question: question, accounts: accounts, open: Set(sample.directory.openAccounts.keys), catalog: catalog,
+                terminal: "Ghostty") { _ in }
             model.waiting = waiting
             model.remembers = remembers
             return AnyView(ChooserView(model: model, directory: sample.directory, isDemo: true))
@@ -191,6 +193,10 @@ struct WindowRenderer {
             ("chooser-named", chooser(question("claude://claude.ai/magic-link", 2, .namedByLink))),
             ("chooser-chat", chooser(question(chat, 0, canRemember: true), waiting: 1, remembers: true)),
             ("chooser-session", chooser(question("claude://code", 1, canRemember: true))),
+            ("chooser-terminal", chooser(question("claude://code/new", 1, canRemember: true, terminal: .offered))),
+            ("chooser-terminal-remembers", chooser(
+                question("codex://new", 0, canRemember: true, terminal: .offered), remembers: true)),
+            ("chooser-terminal-only", chooser(question("claude://code/new", 1, .namedByLink, terminal: .only))),
             ("chooser-cowork", chooser(question("claude://cowork", 1, notice: .ruleWithoutAccount, canRemember: true))),
             ("chooser-chatgpt-chat", chooser(question("codex://threads/1", 1, canRemember: true))),
             ("chooser-chatgpt-connector", chooser(question("codex://connector/oauth_callback", 0, .beforeBrowser))),

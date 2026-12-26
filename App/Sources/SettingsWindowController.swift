@@ -8,6 +8,7 @@ struct GeneralSettings {
     let login: StartAtLogin
     /// One for each app.
     let controls: [ControlAccess]
+    let terminals: Terminals
     let updates: Updates
 
     /// Those of the apps that have accounts, or the first one when there is none.
@@ -18,6 +19,7 @@ struct GeneralSettings {
 
     func check() {
         login.check()
+        terminals.check()
         Task { await checkAll() }
     }
 

@@ -46,6 +46,22 @@ enum DemoData {
         }
     }
 
+    /// Stands in for `claude` and `codex`.
+    static func writeProgram(to folder: URL) throws -> URL {
+        let url = folder.appending(path: "program"), events = folder.appending(path: "terminal-events").path
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let text = """
+            #!/bin/sh
+            printf '%s | %s | %s | %s\\n' "$TERM_PROGRAM" "$PWD" "${CLAUDE_CONFIG_DIR-none}" "${CODEX_HOME-none}" \
+              | tee -a "\(events)"
+            printf 'This is the demo.\\n'
+            sleep 5
+            """
+        try Data((text + "\n").utf8).write(to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+        return url
+    }
+
     static func write(to folder: URL, catalog: AppCatalog, isInvented: Bool = true) throws {
         let accounts = accounts(catalog)
         // The accounts start anew, and the other settings stay, so that a restart can be tested.
@@ -151,6 +167,18 @@ final class InventedDefaultApps: DefaultAppSystem {
     func app(at path: String) -> LinkApp? { path == Self.otherTool.path ? Self.otherTool : nil }
     func app(bundleID: String) -> LinkApp? { bundleID == Self.otherTool.bundleID ? Self.otherTool : nil }
     func wait(_ time: Duration) async { try? await Task.sleep(for: time) }
+}
+
+/// Terminals that open nothing. The folders and the keyboard are the real ones.
+@MainActor
+final class InventedTerminals: TerminalSystem {
+    private let system = SystemTerminals()
+    func isInstalled(_ terminal: TerminalApp) -> Bool { true }
+    func isFolder(_ path: String) -> Bool { system.isFolder(path) }
+    var isChoiceKeyDown: Bool { system.isChoiceKeyDown }
+    func run(_ command: TerminalCommand, in terminal: TerminalApp) async throws(TerminalFailure) {
+        Log.write("The demo doesn't open \(terminal.name)")
+    }
 }
 
 /// Copies that exist only in memory.
